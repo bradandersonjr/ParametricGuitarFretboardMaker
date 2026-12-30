@@ -1,9 +1,9 @@
-import React, { useState } from "react"
+import React from "react"
 import { ChevronDown, ChevronRight, LayoutGrid, X, Plus, AlertCircle, GripVertical } from "lucide-react"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
-import { expressionsEqual } from "./helpers"
+import { expressionsEqual, isUnused } from "./helpers"
 import { SchemaParamRow } from "./SchemaParamRow"
 import { ExtraParamRow } from "./ExtraParamRow"
 import { AddParamForm } from "./AddParamForm"
@@ -49,7 +49,9 @@ export function GroupSection({
   onChange,
   onFocus,
   onBlur,
-  defaultOpen,
+  open,
+  onOpenChange,
+  hideUnused,
   searchQuery,
   scaleMode,
   radiusMode,
@@ -74,8 +76,6 @@ export function GroupSection({
   disabled,
   dragHandleProps,
 }: GroupSectionProps) {
-  const [open, setOpen] = useState(defaultOpen)
-
   // Filter parameters by search query, scale mode, and radius mode
   const filteredParams = group.parameters.filter((p) => {
     if (scaleMode === "single" && ["ScaleLengthTreb", "NeutralFret"].includes(p.name)) {
@@ -100,6 +100,13 @@ export function GroupSection({
 
     if (errorFilter !== null) {
       return errorFilter.has(p.name)
+    }
+
+    // A search still finds hidden settings, and a changed one stays in view
+    // because Apply counts it.
+    if (hideUnused && isUnused(p) && !searchQuery &&
+      expressionsEqual(displayValues[p.name] ?? "", originalExpressions[p.name] ?? "")) {
+      return false
     }
 
     const query = searchQuery.toLowerCase()
@@ -142,7 +149,7 @@ export function GroupSection({
         )}
         <button
           className={`flex-1 flex items-center gap-2 px-2 py-2 transition-colors text-left ${!dragHandleProps || searchQuery ? "pl-3" : ""} ${disabled ? "hover:bg-muted/30" : "bg-transparent"}`}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => onOpenChange(!open)}
         >
           <span className="text-muted-foreground">
             {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -164,7 +171,7 @@ export function GroupSection({
                   role="button"
                   aria-label={`Add parameter to ${group.label}`}
                   className="ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground text-[11px] font-medium"
-                  onClick={(e) => { e.stopPropagation(); if (!open) setOpen(true); onOpenAddForm() }}
+                  onClick={(e) => { e.stopPropagation(); if (!open) onOpenChange(true); onOpenAddForm() }}
                 >
                   <Plus size={11} />
                   New Parameter
@@ -295,6 +302,8 @@ export function GroupSection({
 // ── Custom category section ────────────────────────────────────────
 
 export function CustomCategorySection({
+  open,
+  onOpenChange,
   category,
   extraParams,
   displayValues,
@@ -314,8 +323,6 @@ export function CustomCategorySection({
   onOpenAddForm,
   onCloseAddForm,
 }: CustomCategorySectionProps) {
-  const [open, setOpen] = useState(true)
-
   const filteredParams = extraParams.filter((param) => {
     const query = searchQuery.toLowerCase()
     return (
@@ -332,7 +339,7 @@ export function CustomCategorySection({
     <div className="border border-border rounded-lg overflow-hidden">
       <button
         className="w-full flex items-center gap-2 px-3 py-2 bg-muted/40 hover:bg-muted/70 transition-colors text-left rounded-t-lg"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => onOpenChange(!open)}
       >
         <span className="text-muted-foreground">
           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -348,7 +355,7 @@ export function CustomCategorySection({
               role="button"
               aria-label={`Add parameter to ${category.label}`}
               className="ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground text-[11px] font-medium"
-              onClick={(e) => { e.stopPropagation(); if (!open) setOpen(true); onOpenAddForm() }}
+              onClick={(e) => { e.stopPropagation(); if (!open) onOpenChange(true); onOpenAddForm() }}
             >
               <Plus size={11} />
               New Parameter
@@ -399,6 +406,8 @@ export function CustomCategorySection({
 // ── Uncategorized section ──────────────────────────────────────────
 
 export function UncategorizedSection({
+  open,
+  onOpenChange,
   extraParams,
   displayValues,
   originalExpressions,
@@ -414,8 +423,6 @@ export function UncategorizedSection({
   onRemoveCustomCategory,
   documentUnit,
 }: UncategorizedSectionProps) {
-  const [open, setOpen] = useState(true)
-
   const filteredParams = extraParams.filter((param) => {
     const query = searchQuery.toLowerCase()
     return (
@@ -432,7 +439,7 @@ export function UncategorizedSection({
     <div className="border border-blue-300 dark:border-blue-800 rounded-lg overflow-hidden">
       <button
         className="w-full flex items-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors text-left rounded-t-lg"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => onOpenChange(!open)}
       >
         <span className="text-blue-600 dark:text-blue-400">
           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}

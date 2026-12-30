@@ -74,7 +74,9 @@ export interface GroupSectionProps {
   onChange: (name: string, val: string) => void
   onFocus: (name: string) => void
   onBlur: (name: string, currentValOverride?: string) => void
-  defaultOpen: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  hideUnused: boolean
   searchQuery: string
   scaleMode: "single" | "multi"
   radiusMode: "compound" | "straight" | "flat"
@@ -101,6 +103,8 @@ export interface GroupSectionProps {
 }
 
 export interface CustomCategorySectionProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   category: GroupSchemaRef
   extraParams: Parameter[]
   displayValues: Record<string, string>
@@ -122,6 +126,8 @@ export interface CustomCategorySectionProps {
 }
 
 export interface UncategorizedSectionProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   extraParams: Parameter[]
   displayValues: Record<string, string>
   originalExpressions: Record<string, string>

@@ -9,6 +9,8 @@ import { BookMarked, Trash2, Download, Save, Lock, ChevronDown, ChevronRight, Fo
 
 interface TemplatesPageProps {
   payload: ModelPayload | null
+  /** The payload plus the values not applied yet, which is what gets saved */
+  current: ModelPayload | null
   templateList: TemplateListPayload | null
   onTemplateLoaded: () => void
 }
@@ -161,7 +163,7 @@ function CollapsibleSection({
   )
 }
 
-export function TemplatesPage({ payload, templateList, onTemplateLoaded }: TemplatesPageProps) {
+export function TemplatesPage({ payload, current, templateList, onTemplateLoaded }: TemplatesPageProps) {
   const presets = templateList?.presets ?? []
   const userTemplates = templateList?.userTemplates ?? []
   const documentUnit = payload?.documentUnit
@@ -222,10 +224,9 @@ export function TemplatesPage({ payload, templateList, onTemplateLoaded }: Templ
   const handleSave = () => {
     if (!saveName.trim()) return
 
-    // Collect current parameter expressions from payload
     const parameters: Record<string, string> = {}
-    if (payload) {
-      for (const group of payload.groups) {
+    if (current) {
+      for (const group of current.groups) {
         for (const param of group.parameters) {
           if (param.expression !== undefined && param.expression !== null) {
             parameters[param.name] = String(param.expression)

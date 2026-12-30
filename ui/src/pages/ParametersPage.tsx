@@ -16,6 +16,7 @@ import { isNutLengthInput, nutLengthFor, withNutLength, withSlotSpacing } from "
 import { EMPTY_RADIUS_SESSION, noteRadii, radiiOnEntering, type RadiusSession } from "@/lib/radius-mode"
 import type { ApplyResult, ModelPayload, ParameterGroup, PendingParam, ReportContext } from "@/types"
 import { X, LayoutGrid, Search, Undo2, Redo2, RefreshCw, RotateCcw, Check, GripVertical, Bug } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { HistoryPopover, IconTooltip } from "@/components/HistoryPopover"
 import { OptionsPanel } from "@/components/OptionsPanel"
@@ -41,6 +42,7 @@ import {
 // Extracted components
 import {
   expressionsEqual,
+  isUnused,
   stripTrailingZeros,
   GroupSection,
   SortableGroupItem,
@@ -54,10 +56,13 @@ export function ParametersPage({
   payload,
   showImportSuccess,
   onDismissImportSuccess,
+  onUnappliedValuesChange,
 }: {
   payload: ModelPayload | null
   showImportSuccess?: boolean
   onDismissImportSuccess?: () => void
+  /** Called with the expression of every value that differs from the payload */
+  onUnappliedValuesChange?: (expressions: Record<string, string>) => void
 }) {
   const [displayValues, setDisplayValues] = useState<Record<string, string>>({})
   const [searchQuery, setSearchQuery] = useState("")
@@ -65,6 +70,7 @@ export function ParametersPage({
   const [historyIndex, setHistoryIndex] = useState(-1)
   const [dismissedWarnings, setDismissedWarnings] = useState<Set<string>>(new Set())
   const [originalExpressions, setOriginalExpressions] = useState<Record<string, string>>({})
+  const [payloadValues, setPayloadValues] = useState<Record<string, string>>({})
   const [parameterMap, setParameterMap] = useState<Record<string, { unit: string; unitKind?: string; min?: number; max?: number; minMetric?: number; maxMetric?: number; step?: number; stepMetric?: number }>>({})
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
   const [scaleMode, setScaleMode] = useState<"single" | "multi">("single")
@@ -124,6 +130,22 @@ export function ParametersPage({
     updatePrefs({ groupOrder: newOrder })
   }, [sortedGroups, updatePrefs])
 
+  const unusedCount = payload?.groups.flatMap((g) => g.parameters).filter(isUnused).length ?? 0
+
+  /** Props for a section that remembers whether it is collapsed */
+  function sectionState(id: string) {
+    const collapsed = prefs.collapsedGroups
+    // Matches and errors must be visible, so they keep every section open
+    const heldOpen = searchQuery !== "" || showErrorFilter
+    return {
+      open: heldOpen || !collapsed.includes(id),
+      onOpenChange: (open: boolean) => {
+        if (heldOpen) return
+        updatePrefs({ collapsedGroups: open ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
+      },
+    }
+  }
+
   const activeGroupForOverlay = activeGroupDragId
     ? sortedGroups.find((g) => g.id === activeGroupDragId)
     : null
@@ -175,8 +197,11 @@ export function ParametersPage({
         const defaultVal = isMetric && param.defaultMetric ? param.defaultMetric : param.default ?? ""
         const expr = param.expression ?? defaultVal ?? ""
         const isParamRef = /^[A-Za-z_][A-Za-z0-9_]*$/.test(expr)
-        const numericMatch = expr.match(/^([\d.]+)\s*[a-z]*$/i)
-        // A formula typed in Fusion shows what it works out to
+        const literal = expr.match(/^([\d.]+)\s*([a-z]*)$/i)
+        const inOtherUnit = param.unitKind === "length" && !!literal?.[2] && literal[2] !== documentUnit
+        const numericMatch = inOtherUnit ? null : literal
+        // Values in another unit, from a template or share string, are converted.
+        // A formula typed in Fusion shows what it works out to.
         const computed = isParamRef || numericMatch ? null : extractParamValue(payload, param.name)
         const rawDisplayVal = isParamRef
           ? expr
@@ -260,22 +285,12 @@ export function ParametersPage({
       }
       return ""
     })()
-    const nutRadiusExpr = (() => {
-      for (const group of payload.groups) {
-        for (const param of group.parameters) {
-          if (param.name === "NutRadius") return param.expression ?? ""
-        }
-      }
-      return ""
-    })()
-
     const isRadiusReference = /^NutRadius$/i.test(heelRadiusExpr.trim())
     const flatValue = isMetricUnit(documentUnit) ? "254000" : "10000"
-    const isFlatNut = nutRadiusExpr.includes(flatValue)
-    const isFlatHeel = heelRadiusExpr.includes(flatValue)
+    const isFlat = display["NutRadius"] === flatValue && display["HeelRadius"] === flatValue
 
     const derivedRadiusMode: "compound" | "straight" | "flat" =
-      isFlatNut && isFlatHeel ? "flat" :
+      isFlat ? "flat" :
         isRadiusReference ? "straight" :
           "compound"
 
@@ -301,6 +316,7 @@ export function ParametersPage({
     previousDocUnitRef.current = documentUnit
     setParameterMap(paramMap)
     setDisplayValues(display)
+    setPayloadValues(display)
     setEditStartValues({})
     setValidationErrors({})
     if (modeChanged) {
@@ -371,6 +387,22 @@ export function ParametersPage({
     }
     return next
   }, [displayValues, scaleMode, radiusMode, documentUnit])
+
+  // Compared with the payload, not with what Apply compares to: a loaded
+  // template differs from the design without anything having been typed.
+  useEffect(() => {
+    const expressions: Record<string, string> = {}
+    for (const [name, value] of Object.entries(finalDisplayValues)) {
+      // These also depend on the scale and radius modes chosen above the list
+      const followsMode = ["ScaleLengthTreb", "NutRadius", "HeelRadius"].includes(name)
+      if (value && (followsMode || !expressionsEqual(value, payloadValues[name] ?? ""))) {
+        expressions[name] = buildExpression(name, value)
+      }
+    }
+    onUnappliedValuesChange?.(expressions)
+    // finalDisplayValues changes whenever anything buildExpression reads does
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finalDisplayValues, payloadValues, onUnappliedValuesChange])
 
   const modifiedCount = payload
     ? Object.entries(finalDisplayValues).filter(([name, val]) => {
@@ -692,6 +724,18 @@ export function ParametersPage({
               </button>
             )}
           </div>
+          {unusedCount > 0 && (
+            <div className="mt-2 flex items-center gap-2">
+              <Checkbox
+                id="hide-unused-settings"
+                checked={prefs.hideUnusedSettings}
+                onCheckedChange={(checked) => updatePrefs({ hideUnusedSettings: checked === true })}
+              />
+              <label htmlFor="hide-unused-settings" className="text-xs text-muted-foreground cursor-pointer select-none">
+                Hide {unusedCount} settings that don't change the model
+              </label>
+            </div>
+          )}
         </div>
 
         {showErrorFilter && hasValidationErrors && (
@@ -823,7 +867,8 @@ export function ParametersPage({
                           onChange={handleParamChange}
                           onFocus={handleParamFocus}
                           onBlur={handleParamBlur}
-                          defaultOpen={true}
+                          {...sectionState(group.id)}
+                          hideUnused={prefs.hideUnusedSettings}
                           searchQuery={searchQuery}
                           scaleMode={scaleMode}
                           radiusMode={radiusMode}
@@ -868,6 +913,7 @@ export function ParametersPage({
               {!isInitial && customCategories.map((cat) => (
                 <CustomCategorySection
                   key={cat.id}
+                  {...sectionState(cat.id)}
                   category={cat}
                   extraParams={(payload.extraParams ?? []).filter((p) => p.group === cat.id)}
                   displayValues={displayValues}
@@ -891,6 +937,7 @@ export function ParametersPage({
 
               {payload.extraParams && payload.extraParams.some((p) => !p.group) && (
                 <UncategorizedSection
+                  {...sectionState("uncategorized")}
                   extraParams={payload.extraParams.filter((p) => !p.group)}
                   displayValues={displayValues}
                   originalExpressions={originalExpressions}

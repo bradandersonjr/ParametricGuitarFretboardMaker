@@ -8,12 +8,18 @@ export interface UserPreferences {
   reportsPrecision: number
   /** Custom group ordering by ID, or null for default schema order */
   groupOrder: string[] | null
+  /** IDs of the collapsed sections on the Parameters page */
+  collapsedGroups: string[]
+  /** If true, leave settings that don't change the model out of the list */
+  hideUnusedSettings: boolean
 }
 
 const DEFAULTS: UserPreferences = {
   hideBetaDisclaimer: false,
   reportsPrecision: 4,
   groupOrder: null,
+  collapsedGroups: [],
+  hideUnusedSettings: false,
 }
 
 const STORAGE_KEY = "pgfm_preferences"
@@ -133,7 +139,8 @@ export function usePreferences(): [UserPreferences, (patch: Partial<UserPreferen
   }, [])
 
   const update = (patch: Partial<UserPreferences>) => {
-    const next = { ...prefs, ...patch }
+    // Each page has its own copy of the preferences, so this one may be behind
+    const next = { ...loadFromStorage(), ...patch }
     saveToStorage(next)
     sendToPython('SAVE_PREFERENCES', next as Record<string, unknown>)
     setPrefs(next)

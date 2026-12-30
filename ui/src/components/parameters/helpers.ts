@@ -1,3 +1,5 @@
+import type { Parameter } from "@/types"
+
 /** Filter input to valid numeric characters.
  *  integerOnly=true: digits only.  integerOnly=false: digits + single decimal point. */
 export function filterNumericInput(raw: string, integerOnly: boolean): string {
@@ -18,6 +20,11 @@ export function stripTrailingZeros(value: string): string {
   const num = parseFloat(value)
   if (isNaN(num)) return value
   return num.toString()
+}
+
+/** Whether nothing in the design uses a setting, so changing it does nothing. */
+export function isUnused(param: Parameter): boolean {
+  return param.changesModel === false && !param.derivedExpression
 }
 
 /** Compare two parameter expressions, treating numerically-equal strings as equal.

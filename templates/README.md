@@ -5,12 +5,12 @@ This folder contains parameter templates and reference files for the Parametric 
 ## Quick Start
 
 ### defaults.json - Parameter Reference File
-Complete list of all editable parameters with their default values (imperial and metric).
+List of the editable parameters with their default values (imperial and metric).
 
 Use this to:
 - Edit parameters directly in a text editor without opening the add-in
 - Create new templates by copying and modifying this file
-- Reference all 47 available parameters
+- Reference the available parameters
 
 How to use:
 1. Open user/defaults.json in any text editor
@@ -38,7 +38,7 @@ Example:
 ## Files & Folders
 
 ### defaults.json (in user/ subfolder)
-Parameter reference file with all 47 editable parameters at their schema defaults. Located in user/ subfolder for easy access when opening the templates folder.
+Parameter reference file with 54 of the 55 editable parameters at their schema defaults. NutLength is left out; see Parameter Format below. Located in user/ subfolder for easy access when opening the templates folder.
 
 ### Preset Templates (presets/)
 Built-in templates you can load directly in the add-in:

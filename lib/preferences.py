@@ -30,6 +30,8 @@ DEFAULTS: Dict[str, Any] = {
         'fallaway',
         'strings',
     ],
+    'collapsedGroups': [],
+    'hideUnusedSettings': False,
 }
 
 

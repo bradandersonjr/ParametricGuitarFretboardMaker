@@ -849,6 +849,7 @@ def _build_template_payload(parameters: dict, mode: str, template_name: str = ''
                 'step': param_def.get('step'),
                 'stepMetric': param_def.get('stepMetric'),
                 'description': param_def.get('description', ''),
+                'tooltip': param_def.get('tooltip'),
                 'expression': expr,
                 'value': numeric_value,
                 'unit': parameter_bridge.get_unit_symbol(unit_kind, doc_unit),

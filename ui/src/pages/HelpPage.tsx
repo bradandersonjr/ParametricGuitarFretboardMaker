@@ -43,7 +43,7 @@ export function HelpPage() {
               </div>
               <div>
                 <p className="font-medium text-foreground mb-1">Fret Count</p>
-                <p>Total number of frets. Standard guitars have 20–24 frets; extended-range instruments may have up to 36.</p>
+                <p>Total number of frets. Standard guitars have 20–24 frets. The maximum is 24.</p>
               </div>
               <div>
                 <p className="font-medium text-foreground mb-1">String Count</p>
@@ -55,7 +55,7 @@ export function HelpPage() {
               </div>
               <div>
                 <p className="font-medium text-foreground mb-1">Search &amp; Undo</p>
-                <p>Use the search bar to filter parameters by name. Undo and redo buttons track changes within the current session.</p>
+                <p>Use the search bar to filter parameters by name. Tick the box below it to hide settings that don't change the model. Undo and redo buttons track changes within the current session.</p>
               </div>
             </div>
           </section>
@@ -69,7 +69,7 @@ export function HelpPage() {
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
                 <li><span className="font-medium text-foreground">Presets</span> — Built-in read-only templates for common guitar types (e.g. standard 6-string, baritone, multi-scale)</li>
-                <li><span className="font-medium text-foreground">User Templates</span> — Save your own parameter sets for reuse across different designs</li>
+                <li><span className="font-medium text-foreground">User Templates</span> — Save your own parameter sets for reuse across different designs. Changes you haven't applied yet are included</li>
                 <li><span className="font-medium text-foreground">Load</span> — Applying a template overwrites the current parameter values; click Apply on the Parameters page to push them into Fusion</li>
                 <li><span className="font-medium text-foreground">Open Folder</span> — Access the templates folder directly to add, edit, or back up template files</li>
               </ul>

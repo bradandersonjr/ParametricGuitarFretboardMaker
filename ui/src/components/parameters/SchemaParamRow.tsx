@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { Plus, Minus, Pen } from "lucide-react"
+import { Plus, Minus, Pen, Info } from "lucide-react"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
-import { filterNumericInput } from "./helpers"
+import { filterNumericInput, isUnused } from "./helpers"
 import { ParamInfoModal } from "./ParamInfoModal"
 import type { SchemaParamRowProps } from "./types"
 
@@ -35,7 +35,7 @@ export function SchemaParamRow({
         : param.label
   const note = param.derivedExpression
     ? { text: "Sets Nut Slot Spacing", title: "Nut Length is the width of the fretboard at the nut: Nut Slot Spacing between the strings, plus Margin Nut on each side." }
-    : param.changesModel === false
+    : isUnused(param)
       ? { text: "Doesn't change the model", title: "The fretboard doesn't use this value. Some appear in Reports, and you can use any of them in your own sketches and features." }
       : null
 
@@ -47,19 +47,26 @@ export function SchemaParamRow({
         <button
           onClick={() => setModalOpen(true)}
           className="shrink-0 text-muted-foreground hover:text-foreground opacity-0 group-hover/row:opacity-100 transition-all pr-2"
-          title="Edit parameter"
+          title={isInitial ? "Parameter details" : "Edit parameter"}
         >
           <Pen size={14} />
         </button>
         <div className="flex-1">
-          <div
-            className="cursor-pointer"
-            onClick={() => setModalOpen(true)}
-          >
+          <div>
             <div className="flex items-center gap-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-foreground mb-0.5">
+              <label htmlFor={`param-${param.name}`} className="flex-1 min-w-0 cursor-text">
+                <span className="block text-xs font-medium text-foreground mb-0.5">
                   {label}
+                  {param.tooltip && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span role="img" aria-label={param.tooltip} className="inline-block align-[-1px] ml-1 text-muted-foreground cursor-help">
+                          <Info size={11} />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-64">{param.tooltip}</TooltipContent>
+                    </Tooltip>
+                  )}
                   {note && (
                     <span
                       title={note.title}
@@ -68,12 +75,11 @@ export function SchemaParamRow({
                       {note.text}
                     </span>
                   )}
-                </p>
-                <p className="text-xs text-muted-foreground">{param.description}</p>
-              </div>
+                </span>
+                <span className="block text-xs text-muted-foreground">{param.description}</span>
+              </label>
               <div
                 className="flex items-center justify-center gap-1 shrink-0 w-[130px]"
-                onClick={(e) => e.stopPropagation()}
               >
             {!displayUnit ? (
               <Tooltip>

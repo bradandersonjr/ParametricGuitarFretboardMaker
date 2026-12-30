@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react"
+import { useState, useCallback, useEffect, useMemo } from "react"
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/AppSidebar"
 import { AnnouncementBar } from "@/components/AnnouncementBar"
@@ -9,6 +9,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { WorkStatus } from "@/components/WorkStatus"
 import { useModelPayload } from "@/hooks/useModelPayload"
 import { onPythonMessage } from "@/lib/fusion-bridge"
+import { withUnappliedValues } from "@/lib/unapplied-values"
 import { useVersionCheck } from "@/hooks/useVersionCheck"
 import { useFusionTheme } from "@/hooks/useFusionTheme"
 import { ParametersPage } from "@/pages/ParametersPage"
@@ -31,6 +32,8 @@ function App() {
   const [importSuccess, setImportSuccess] = useState(false)
   const [dismissedThisSession, setDismissedThisSession] = useState(false)
   const { payload, connected, templateList } = useModelPayload()
+  const [unappliedValues, setUnappliedValues] = useState<Record<string, string>>({})
+  const current = useMemo(() => payload && withUnappliedValues(payload, unappliedValues), [payload, unappliedValues])
   const versionInfo = useVersionCheck(APP_VERSION)
 
   // Follow Fusion's UI theme. Python pushes it on ready and on every
@@ -97,16 +100,18 @@ function App() {
                 payload={payload}
                 showImportSuccess={importSuccess}
                 onDismissImportSuccess={() => setImportSuccess(false)}
+                onUnappliedValuesChange={setUnappliedValues}
               />
             </div>
             {activePage === "templates" && (
-              <TemplatesPage payload={payload} templateList={templateList} onTemplateLoaded={() => setActivePage("parameters")} />
+              <TemplatesPage payload={payload} current={current} templateList={templateList} onTemplateLoaded={() => setActivePage("parameters")} />
             )}
             {activePage === "reports" && <ReportsPage payload={payload} />}
             {activePage === "changelog" && <ChangelogPage />}
             {activePage === "share" && (
               <SharePage
                 payload={payload}
+                current={current}
                 version={APP_VERSION}
                 onImportLoaded={() => {
                   setImportSuccess(true)

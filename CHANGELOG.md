@@ -27,7 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Nut Height, the headstock and body sizes, and the string gauges, are not used
   by the fretboard template. They now carry a "Doesn't change the model" label.
   A setting used in the open design, by a sketch of your own for example, does
-  not get the label.
+  not get the label. A checkbox under the search bar hides them. Search still
+  finds them, and one with a change waiting to be applied stays in view.
+- **Copy table** in Reports copies the fret positions, ready to paste into a
+  spreadsheet.
+- Tips next to eight of the General settings. They were already written, but
+  never shown.
 
 ### Changed
 
@@ -39,6 +44,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   much faster: 3 to 5 seconds for a switch that used to take 20 to 50. Both
   radii are now set in one step, so Fusion no longer rebuilds the model with
   one flat end and one curved end along the way.
+- The palette remembers which sections of the Parameters page are collapsed.
+  Searching opens them all, so a match is never hidden.
+- Clicking a setting's name puts the cursor in its value. It used to open a
+  details box, which before an import said "Design Not Loaded" even though the
+  value could be changed
+  ([#1](https://github.com/bradandersonjr/ParametricGuitarFretboardMaker/issues/1)).
+  The pencil still opens the details.
 
 ### Fixed
 
@@ -49,6 +61,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that gives it, and changing any of those three updates Nut Length. It used to
   start at 1.652 in (41.96 mm), which did not match the model, and now shows the
   real 1.5755 in (40.02 mm). The model itself has not changed.
+- **Templates and share strings left out changes that were not applied yet.**
+  They saved what the design held, without saying so. They now save the values
+  on the Parameters page.
+- **Templates and share strings were not converted between millimeters and
+  inches.** A 3.2 mm nut width opened in an inch design as 3.2 in. Values are now
+  converted to the design's units, and always saved with their unit. Those saved
+  before without a unit are still read in the design's units.
+- Changing one preference could undo another, such as the Reports precision,
+  because each page kept its own copy of them.
+- The banner announced v0.3.0, and Help gave a maximum of 36 frets instead of 24.
 - A setting given a formula in Fusion showed the template's default value in the
   palette. It now shows what the formula works out to.
 - **A newly opened palette showed default values instead of the design's.** The

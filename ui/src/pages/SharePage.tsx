@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { Share2, Copy, Check, Download, Upload, AlertCircle, AlertTriangle, X } from "lucide-react"
+import { copyText } from "@/lib/clipboard"
 import { sendToPython } from "@/lib/fusion-bridge"
 import type { ModelPayload } from "@/types"
 import {
@@ -14,11 +15,13 @@ import {
 
 interface SharePageProps {
     payload: ModelPayload | null
+    /** The payload plus the values not applied yet, which is what gets shared */
+    current: ModelPayload | null
     version: string
     onImportLoaded: () => void
 }
 
-export function SharePage({ payload, version, onImportLoaded }: SharePageProps) {
+export function SharePage({ payload, current, version, onImportLoaded }: SharePageProps) {
     const [shareString, setShareString] = useState("")
     const [importString, setImportString] = useState("")
     const [copied, setCopied] = useState(false)
@@ -62,14 +65,14 @@ export function SharePage({ payload, version, onImportLoaded }: SharePageProps) 
 
     // Generate encrypted share string from current parameters
     const handleExport = () => {
-        if (!payload) return
+        if (!current) return
 
         try {
             // Collect all parameter values
             const parameterData: Record<string, string> = {}
 
             // Add schema parameters
-            payload.groups.forEach(group => {
+            current.groups.forEach(group => {
                 group.parameters.forEach(param => {
                     if (param.expression) {
                         parameterData[param.name] = param.expression
@@ -78,8 +81,8 @@ export function SharePage({ payload, version, onImportLoaded }: SharePageProps) 
             })
 
             // Add extra parameters
-            if (payload.extraParams) {
-                payload.extraParams.forEach(param => {
+            if (current.extraParams) {
+                current.extraParams.forEach(param => {
                     if (param.expression) {
                         parameterData[param.name] = param.expression
                     }
@@ -88,8 +91,8 @@ export function SharePage({ payload, version, onImportLoaded }: SharePageProps) 
 
             // Create a JSON object with metadata
             const shareData = {
-                version: payload.schemaVersion,
-                templateVersion: payload.templateVersion,
+                version: current.schemaVersion,
+                templateVersion: current.templateVersion,
                 parameters: parameterData,
                 timestamp: new Date().toISOString(),
             }
@@ -180,29 +183,9 @@ export function SharePage({ payload, version, onImportLoaded }: SharePageProps) 
     const handleCopy = () => {
         if (!shareString) return
 
-        // Use execCommand method (more reliable in Autodesk Fusion webview)
-        const textArea = document.createElement("textarea")
-        textArea.value = shareString
-        textArea.style.position = "fixed"
-        textArea.style.left = "-999999px"
-        textArea.style.top = "-999999px"
-        textArea.setAttribute('readonly', '')
-        document.body.appendChild(textArea)
-
-        try {
-            textArea.focus()
-            textArea.select()
-            textArea.setSelectionRange(0, shareString.length)
-
-            const successful = document.execCommand('copy')
-            if (successful) {
-                setCopied(true)
-                setTimeout(() => setCopied(false), 2000)
-            }
-        } catch (error) {
-            console.error("Copy error:", error)
-        } finally {
-            document.body.removeChild(textArea)
+        if (copyText(shareString)) {
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
         }
     }
 

@@ -1,9 +1,10 @@
 import { useState, useMemo } from "react"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { buildGuitarReport } from "@/lib/guitar-math"
+import { copyText } from "@/lib/clipboard"
+import { buildGuitarReport, type GuitarReport } from "@/lib/guitar-math"
 import { usePreferences } from "@/hooks/usePreferences"
 import type { ModelPayload } from "@/types"
-import { ChevronDown, ChevronRight, Ruler, Music, Guitar, Triangle } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, Copy, Ruler, Music, Guitar, Triangle } from "lucide-react"
 
 // ── Collapsible section ────────────────────────────────────────────
 
@@ -72,6 +73,42 @@ function PrecisionSlider({ value, onChange }: { value: number; onChange: (v: num
   )
 }
 
+// ── Copying the fret table ─────────────────────────────────────────
+
+/** The fret table as tab-separated text, which pastes into spreadsheet cells. */
+function fretTableText(report: GuitarReport, unit: string, precision: number): string {
+  const columns = report.isMultiScale
+    ? ["Distance bass", "Distance treble", "Spacing bass", "Spacing treble"]
+    : ["Distance", "Spacing"]
+  const rows = report.fretPositions.map((fp) => {
+    const values = report.isMultiScale
+      ? [fp.distanceBass, fp.distanceTreble, fp.spacingBass, fp.spacingTreble]
+      : [fp.distanceBass, fp.spacingBass]
+    return [fp.fret, ...values.map((value) => value.toFixed(precision))]
+  })
+  return [["Fret", ...columns.map((column) => `${column} (${unit})`)], ...rows]
+    .map((row) => row.join("\t"))
+    .join("\n")
+}
+
+function CopyFretTable({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+
+  return (
+    <button
+      onClick={() => {
+        if (!copyText(text)) return
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+      }}
+      className="ml-auto mb-1 flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground text-[11px] font-medium"
+    >
+      {copied ? <Check size={11} /> : <Copy size={11} />}
+      {copied ? "Copied" : "Copy table"}
+    </button>
+  )
+}
+
 // ── Reports page ───────────────────────────────────────────────────
 
 export function ReportsPage({ payload }: { payload: ModelPayload | null }) {
@@ -135,6 +172,7 @@ export function ReportsPage({ payload }: { payload: ModelPayload | null }) {
 
           {/* Fret Position Table */}
           <ReportSection title={`Fret Positions (${report.fretCount} frets)`} icon={Music}>
+            <CopyFretTable text={fretTableText(report, documentUnit, precision)} />
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>

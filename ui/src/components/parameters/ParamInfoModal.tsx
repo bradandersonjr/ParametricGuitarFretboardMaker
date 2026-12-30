@@ -141,8 +141,8 @@ export function ParamInfoModal({
 
       {isInitial && (
         <div className="rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 px-3 py-2 text-xs space-y-1">
-          <p className="text-blue-800 dark:text-blue-200 font-medium">Design Not Loaded</p>
-          <p className="text-blue-700 dark:text-blue-300">Load a template or create a design to edit parameters.</p>
+          <p className="text-blue-800 dark:text-blue-200 font-medium">Not imported yet</p>
+          <p className="text-blue-700 dark:text-blue-300">You can change the value now, in the list. The description can be edited once the fretboard is imported.</p>
         </div>
       )}
 

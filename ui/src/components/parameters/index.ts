@@ -1,4 +1,4 @@
-export { filterNumericInput, stripTrailingZeros, expressionsEqual } from "./helpers"
+export { filterNumericInput, stripTrailingZeros, expressionsEqual, isUnused } from "./helpers"
 export { ParamInfoModal, CategoryCombobox, ModalShell } from "./ParamInfoModal"
 export { SchemaParamRow } from "./SchemaParamRow"
 export { ExtraParamRow } from "./ExtraParamRow"
