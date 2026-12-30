@@ -29,6 +29,16 @@ export function ChangelogPage() {
               <li>Clicking a setting's name puts the cursor in its value, and some settings have tips</li>
               <li>Applying several changes at once is faster: they now share one rebuild</li>
               <li>Switching the radius to or from Flat now takes a few seconds instead of up to 50</li>
+              <li>Fixed: updating the add-in deleted saved templates. They are now kept outside its folder</li>
+              <li>Fixed: saving a template could replace another one without asking</li>
+              <li>Fixed: a template loaded after changing the document's units was ignored</li>
+              <li>Fixed: the built-in presets made the nut too narrow</li>
+              <li>Fixed: Reports left out changes that were not applied yet</li>
+              <li>Fixed: Fretboard length in Reports was the distance to the last fret. Both lengths are now listed</li>
+              <li>Fixed: the palette did not come back when you returned to its document</li>
+              <li>Fixed: "Update available" could appear with nothing to download</li>
+              <li>Neutral Fret and Fall-away Fret now go up to 24, like Fret Count</li>
+              <li>Fret Markers and Fall-away are now next to the other fret sections</li>
               <li>Fixed: Nut Length did nothing. It now sets the width of the fretboard at the nut</li>
               <li>Fixed: templates and share strings left out changes that were not applied yet</li>
               <li>Fixed: templates and share strings were not converted between millimeters and inches</li>

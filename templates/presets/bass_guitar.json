@@ -15,6 +15,8 @@
         "ScaleLengthTreb_metric": "863.60",
         "NutSlotSpacing": "0.375",
         "NutSlotSpacing_metric": "9.525",
+        "MarginNut": "0.1875",
+        "MarginNut_metric": "4.7625",
         "SaddleSpacing": "0.75",
         "SaddleSpacing_metric": "19.05",
         "NutRadius": "12.00",

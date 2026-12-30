@@ -55,7 +55,7 @@ export function HelpPage() {
               </div>
               <div>
                 <p className="font-medium text-foreground mb-1">Search &amp; Undo</p>
-                <p>Use the search bar to filter parameters by name. Tick the box below it to hide settings that don't change the model. Undo and redo buttons track changes within the current session.</p>
+                <p>Use the search bar to filter parameters by name. Tick the box below it to only show settings that change the model. Undo and redo buttons track changes within the current session.</p>
               </div>
             </div>
           </section>
@@ -68,10 +68,10 @@ export function HelpPage() {
                 The Templates page lets you save and load full parameter sets as named templates.
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li><span className="font-medium text-foreground">Presets</span> — Built-in read-only templates for common guitar types (e.g. standard 6-string, baritone, multi-scale)</li>
-                <li><span className="font-medium text-foreground">User Templates</span> — Save your own parameter sets for reuse across different designs. Changes you haven't applied yet are included</li>
+                <li><span className="font-medium text-foreground">Presets</span> — Built-in read-only templates for common guitar types (standard 6-string, 4-string bass, and multi-scale 7-string)</li>
+                <li><span className="font-medium text-foreground">User Templates</span> — Save your own parameter sets for reuse across different designs. Changes you haven't applied yet are included. If the name is already taken, you're asked before the old one is replaced</li>
                 <li><span className="font-medium text-foreground">Load</span> — Applying a template overwrites the current parameter values; click Apply on the Parameters page to push them into Fusion</li>
-                <li><span className="font-medium text-foreground">Open Folder</span> — Access the templates folder directly to add, edit, or back up template files</li>
+                <li><span className="font-medium text-foreground">Open Folder</span> — Access the templates folder directly to add, edit, or back up template files. It is separate from the add-in, so updating doesn't affect it</li>
               </ul>
             </div>
           </section>
@@ -81,10 +81,10 @@ export function HelpPage() {
             <h2 className="text-sm font-semibold font-heading mb-2">Reports</h2>
             <div className="space-y-2 text-xs text-muted-foreground">
               <p>
-                The Reports page shows calculated specs derived from your current parameters:
+                The Reports page shows calculated specs from the values on the Parameters page, including changes you haven't applied yet:
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li><span className="font-medium text-foreground">Scale Length</span> — Bass and treble scale lengths, effective fretboard span</li>
+                <li><span className="font-medium text-foreground">Scale Length</span> — Bass and treble scale lengths, and the distance from the nut to the last fret and to the heel end</li>
                 <li><span className="font-medium text-foreground">Fret Positions</span> — Distance from nut and spacing for every fret</li>
                 <li><span className="font-medium text-foreground">String Layout</span> — String spacing and nut width</li>
                 <li><span className="font-medium text-foreground">Dimensions</span> — Overall guitar body, neck, and headstock measurements</li>
@@ -119,6 +119,7 @@ export function HelpPage() {
                 The Options panel (accessible from the Parameters page) provides quick toggles for common fretboard features.
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
+                <li><span className="font-medium text-foreground">Fret Slot Cuts, Nut Slot, Fret Markers, Heel Curve Fillet</span> — Turn each of these on or off in the model. Off suppresses it in Fusion's timeline, so you can turn it back on later</li>
                 <li><span className="font-medium text-foreground">Zero Fret</span> — Toggles the zero fret (open-string reference fret at the nut)</li>
                 <li><span className="font-medium text-foreground">Blind Frets</span> — Toggles frets that don't extend all the way across the fretboard</li>
                 <li><span className="font-medium text-foreground">Heel Curve</span> — Toggles a separate radius curve at the heel region for smoother transitions</li>
@@ -127,22 +128,6 @@ export function HelpPage() {
               <p className="pt-2">
                 Each toggle can be switched independently and applies immediately to the Fusion design on click.
               </p>
-            </div>
-          </section>
-
-          {/* Timeline */}
-          <section>
-            <h2 className="text-sm font-semibold font-heading mb-2">Timeline Panel</h2>
-            <div className="space-y-2 text-xs text-muted-foreground">
-              <p>
-                The Timeline panel (accessible from the Parameters page) lets you control which Fusion features are active in your design.
-              </p>
-              <ul className="list-disc list-inside space-y-1 ml-2">
-                <li>Click the eye icon next to any feature or group to toggle its suppression state locally</li>
-                <li>Click <span className="font-medium text-foreground">Submit</span> to apply all pending changes to Fusion at once</li>
-                <li>Suppressed features are excluded from Fusion's model computation, which is useful for isolating parts of the fretboard</li>
-                <li>Groups can be expanded to toggle individual features within them</li>
-              </ul>
             </div>
           </section>
 
@@ -178,10 +163,6 @@ export function HelpPage() {
                 <p>Verify your scale length is correct. Fret positions use 12-TET (equal temperament) math and require an accurate scale length.</p>
               </div>
               <div>
-                <p className="font-medium text-foreground mb-1">Timeline changes not showing</p>
-                <p>Remember to click Submit in the Timeline panel — toggling the eye icon is a local preview only and doesn't update the Fusion model until submitted.</p>
-              </div>
-              <div>
                 <p className="font-medium text-foreground mb-1">Radius mode values disappeared</p>
                 <p>When you switch radius modes (e.g. Compound to Flat), your previous values are cached and restored if you switch back. However, if you apply the change to Fusion and then want to restore previous values, click Apply again while in the target mode — the backend cache will restore the saved values.</p>
               </div>
@@ -196,7 +177,7 @@ export function HelpPage() {
                 <li>Save your current parameters as a user template before experimenting with new values</li>
                 <li>Multi-scale designs improve intonation and ergonomics, especially for extended-range guitars</li>
                 <li>Use the Reports page to verify fret positions before committing to a build</li>
-                <li>Use Timeline suppression to hide construction geometry or isolate features while modeling</li>
+                <li>Turn off Fret Slot Cuts or Fret Markers in the Options panel to see the fretboard without them</li>
               </ul>
             </div>
           </section>

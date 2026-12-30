@@ -170,6 +170,7 @@ export function TemplatesPage({ payload, current, templateList, onTemplateLoaded
   const [saving, setSaving] = useState(false)
   const [saveName, setSaveName] = useState("")
   const [saveDesc, setSaveDesc] = useState("")
+  const [confirmingReplace, setConfirmingReplace] = useState(false)
   const [loadedId, setLoadedId] = useState<string | null>(null)
   const [waitingForLoad, setWaitingForLoad] = useState(false)
   const [payloadAtLoadTime, setPayloadAtLoadTime] = useState<ModelPayload | null>(null)
@@ -221,8 +222,24 @@ export function TemplatesPage({ payload, current, templateList, onTemplateLoaded
     }
   }, [])
 
-  const handleSave = () => {
+  // defaults.json is a read-only reference, so there is no replacing it
+  const sameName = userTemplates.find(
+    (t) => t.id !== "defaults" && t.name.trim().toLowerCase() === saveName.trim().toLowerCase()
+  )
+
+  const closeSaveForm = () => {
+    setSaving(false)
+    setSaveName("")
+    setSaveDesc("")
+    setConfirmingReplace(false)
+  }
+
+  const handleSave = (replace = false) => {
     if (!saveName.trim()) return
+    if (sameName && !replace) {
+      setConfirmingReplace(true)
+      return
+    }
 
     const parameters: Record<string, string> = {}
     if (current) {
@@ -240,11 +257,9 @@ export function TemplatesPage({ payload, current, templateList, onTemplateLoaded
       description: saveDesc.trim(),
       schemaVersion: payload?.schemaVersion ?? "0.3.1",
       parameters,
+      replaceId: sameName?.id,
     })
-
-    setSaveName("")
-    setSaveDesc("")
-    setSaving(false)
+    closeSaveForm()
   }
 
   const hasPayload = payload && payload.groups.length > 0
@@ -284,12 +299,12 @@ export function TemplatesPage({ payload, current, templateList, onTemplateLoaded
                 <Input
                   placeholder="Template name (required)"
                   value={saveName}
-                  onChange={(e) => setSaveName(e.target.value)}
+                  onChange={(e) => { setSaveName(e.target.value); setConfirmingReplace(false) }}
                   className="h-7 text-xs"
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter") handleSave()
-                    if (e.key === "Escape") setSaving(false)
+                    if (e.key === "Escape") closeSaveForm()
                   }}
                 />
                 <Input
@@ -299,23 +314,39 @@ export function TemplatesPage({ payload, current, templateList, onTemplateLoaded
                   className="h-7 text-xs"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") handleSave()
-                    if (e.key === "Escape") setSaving(false)
+                    if (e.key === "Escape") closeSaveForm()
                   }}
                 />
+                {confirmingReplace && sameName && (
+                  <p role="alert" className="text-xs text-foreground">
+                    You already have a template called "{sameName.name}". Replace it, or type a different name.
+                  </p>
+                )}
                 <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    className="h-6 text-xs px-3"
-                    disabled={!saveName.trim()}
-                    onClick={handleSave}
-                  >
-                    Save
-                  </Button>
+                  {confirmingReplace && sameName ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="h-6 text-xs px-3"
+                      onClick={() => handleSave(true)}
+                    >
+                      Replace
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      className="h-6 text-xs px-3"
+                      disabled={!saveName.trim()}
+                      onClick={() => handleSave()}
+                    >
+                      Save
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="ghost"
                     className="h-6 text-xs px-3"
-                    onClick={() => { setSaving(false); setSaveName(""); setSaveDesc("") }}
+                    onClick={closeSaveForm}
                   >
                     Cancel
                   </Button>

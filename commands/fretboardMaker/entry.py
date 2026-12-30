@@ -21,6 +21,7 @@ from ...lib import preferences
 from ...lib import csv_converter
 from ...lib import work_status
 from ...lib import problem_report
+from ...lib import user_data
 from ...lib.deferred_ops import make_deferred_op
 
 app = adsk.core.Application.get()
@@ -66,7 +67,7 @@ ICON_FOLDER = os.path.join(
 # ── Template paths ──────────────────────────────────────────────────
 TEMPLATES_DIR = os.path.join(config.ADDIN_ROOT, 'templates')
 PRESETS_DIR = os.path.join(config.ADDIN_ROOT, 'templates', 'presets')
-USER_TEMPLATES_DIR = os.path.join(config.ADDIN_ROOT, 'templates', 'user')  # User templates in add-in folder
+USER_TEMPLATES_DIR = str(user_data.TEMPLATES_DIR)  # In the user's profile, so updates leave it alone
 
 # ── Palette config ──────────────────────────────────────────────────
 PALETTE_ID = config.PALETTE_ID
@@ -80,6 +81,7 @@ PALETTE_URL = config.PALETTE_DEV_URL or PALETTE_LOCAL_URL
 local_handlers = []
 _pending_payload = None         # Payload waiting for JS 'ready' signal
 _owner_document = None          # The document that owns the palette
+_hidden_by_switch = False       # Hidden by leaving that document, not closed by the user
 
 # ── Deferred apply event (unique logic — not factory-generated) ─────
 _APPLY_EVENT_ID = f'{config.COMPANY_NAME}_{config.ADDIN_NAME}_applyParams'
@@ -139,32 +141,14 @@ _ACTION_HANDLERS = {
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Initialization
-# ═══════════════════════════════════════════════════════════════════
-
-def _ensure_defaults_readonly():
-    """Ensure defaults.json is read-only to prevent accidental overwrite."""
-    defaults_path = os.path.join(USER_TEMPLATES_DIR, 'defaults.json')
-    try:
-        if os.path.exists(defaults_path):
-            import stat
-            # Set file to read-only (remove write permissions)
-            current_perms = os.stat(defaults_path).st_mode
-            os.chmod(defaults_path, current_perms & ~stat.S_IWUSR & ~stat.S_IWGRP & ~stat.S_IWOTH)
-    except Exception as e:
-        # Log but don't fail if we can't set permissions
-        futil.log(f'{CMD_NAME}: Could not set read-only on defaults.json: {e}', force_console=True)
-
-
-# ═══════════════════════════════════════════════════════════════════
 # Start / Stop
 # ═══════════════════════════════════════════════════════════════════
 
 def start(is_startup=False):
     """Register the toolbar button when the add-in starts."""
 
-    # Ensure defaults.json is read-only to prevent accidental overwrite
-    _ensure_defaults_readonly()
+    # Before anything reads preferences or lists templates
+    user_data.prepare()
 
     # Clean up any stale control/definition from a previous run.
     workspace = ui.workspaces.itemById(WORKSPACE_ID)
@@ -310,7 +294,9 @@ def command_destroy(args: adsk.core.CommandEventArgs):
 
 def _show_palette(payload):
     """Create or show the palette and send parameter data."""
-    global _pending_payload, _owner_document
+    global _pending_payload, _owner_document, _hidden_by_switch
+
+    _hidden_by_switch = False
 
     design = adsk.fusion.Design.cast(app.activeProduct)
     if design:
@@ -712,6 +698,24 @@ def _on_get_templates():
               f'({len(payload["presets"])} presets, {len(payload["userTemplates"])} user)')
 
 
+def _template_save_path(name: str, replace_id: str) -> str:
+    """Return the file to save a template in: the one it replaces, or an unused one."""
+    if replace_id:
+        filepath = os.path.join(USER_TEMPLATES_DIR, f'{os.path.basename(replace_id)}.json')
+        # Read-only files cannot be replaced, so those get a new one as well.
+        if os.access(filepath, os.W_OK):
+            return filepath
+
+    slug = re.sub(r'[^\w\s-]', '', name.lower())
+    slug = re.sub(r'[\s-]+', '_', slug).strip('_') or 'template'
+    filepath = os.path.join(USER_TEMPLATES_DIR, f'{slug}.json')
+    counter = 2
+    while os.path.exists(filepath):
+        filepath = os.path.join(USER_TEMPLATES_DIR, f'{slug}_{counter}.json')
+        counter += 1
+    return filepath
+
+
 def _on_save_template(data_json):
     """Save a user template to USER_TEMPLATES_DIR."""
     try:
@@ -727,9 +731,6 @@ def _on_save_template(data_json):
                   adsk.core.LogLevels.WarningLogLevel)
         return
 
-    slug = re.sub(r'[^\w\s-]', '', name.lower())
-    slug = re.sub(r'[\s-]+', '_', slug).strip('_') or 'template'
-
     template = {
         'name': name,
         'description': data.get('description', ''),
@@ -739,16 +740,8 @@ def _on_save_template(data_json):
     }
 
     os.makedirs(USER_TEMPLATES_DIR, exist_ok=True)
-    filepath = os.path.join(USER_TEMPLATES_DIR, f'{slug}.json')
-
-    if os.path.isfile(filepath):
-        existing = _load_template_file(filepath)
-        if existing and existing.get('name') != name:
-            counter = 2
-            while os.path.isfile(os.path.join(USER_TEMPLATES_DIR, f'{slug}_{counter}.json')):
-                counter += 1
-            slug = f'{slug}_{counter}'
-            filepath = os.path.join(USER_TEMPLATES_DIR, f'{slug}.json')
+    # The palette asks before it sends an ID to replace.
+    filepath = _template_save_path(name, data.get('replaceId', ''))
 
     try:
         with open(filepath, 'w', encoding='utf-8') as f:
@@ -1304,17 +1297,26 @@ def _apply_timeline_changes(changes: list) -> bool:
 # ═══════════════════════════════════════════════════════════════════
 
 def on_document_activated(args: adsk.core.DocumentEventArgs):
-    """Hide/show the palette based on which document is active."""
-    global _owner_document
+    """Hide the palette when its document is left, and show it again on return."""
+    global _hidden_by_switch
 
     palette = ui.palettes.itemById(PALETTE_ID)
-    if not palette:
+    if not palette or not _owner_document:
         return
 
-    active_doc = args.document
-
-    if _owner_document and active_doc != _owner_document:
-        palette.isVisible = False
-        futil.log(f'{CMD_NAME}: Hiding palette (switched to different document)')
+    if args.document != _owner_document:
+        # Already hidden means the user closed it, or that this is a second
+        # switch in a row. Neither changes whether it should come back.
+        if palette.isVisible:
+            palette.isVisible = False
+            _hidden_by_switch = True
+            futil.log(f'{CMD_NAME}: Hiding palette (switched to different document)')
+    elif _hidden_by_switch:
+        _hidden_by_switch = False
+        palette.isVisible = True
+        # The values are not sent again: that would discard anything typed but
+        # not applied before the switch.
+        _push_theme(palette)
+        futil.log(f'{CMD_NAME}: Showing palette (returned to its document)')
 
 

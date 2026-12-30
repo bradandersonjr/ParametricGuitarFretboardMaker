@@ -23,19 +23,20 @@ export function useVersionCheck(currentVersion: string): VersionInfo {
 
     const checkLatestVersion = async () => {
       try {
-        // Try to fetch the latest version from package.json in GitHub
+        // The published release, not the version on master: master moves ahead
+        // of it, and announced versions that nobody could download.
         const controller = new AbortController()
         timeoutId = setTimeout(() => controller.abort(), VERSION_CHECK_TIMEOUT)
 
         const response = await fetch(
-          `https://raw.githubusercontent.com/${GITHUB_REPO}/master/ui/package.json`,
+          `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
           { signal: controller.signal }
         )
 
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
 
         const data = await response.json()
-        const latestVersion = data.version
+        const latestVersion = String(data.tag_name).replace(/^v/, "")
 
         setVersionInfo({
           current: currentVersion,

@@ -23,9 +23,22 @@ A specialized Autodesk Fusion add-in for designing custom guitar fretboards with
    - **Windows:** `%APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns\`
    - **macOS:** `~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns/`
 2. In Fusion, open **Utilities → Add-Ins** (Shift+S).
-3. Find **ParametricGuitarFretboardMaker** in the list and click **Run**.
+3. Find **ParametricGuitarFretboardMaker** in the list and click **Run**. Turn on **Run on Startup** as well, or the button will be gone the next time you open Fusion.
 4. A **Parametric Guitar Fretboard Maker** button appears in the Solid toolbar under **Create**.
 5. Click it to start designing custom fretboards.
+
+## Updating
+
+1. In Fusion, open **Utilities → Add-Ins** and click **Stop** on the add-in.
+2. Replace the `ParametricGuitarFretboardMaker` folder with the new one, then click **Run**.
+
+Saved templates and preferences are kept outside that folder, so replacing it does not affect them:
+
+- **Windows:** `%APPDATA%\bradandersonjr\ParametricGuitarFretboardMaker\`
+- **macOS:** `~/Library/Application Support/bradandersonjr/ParametricGuitarFretboardMaker/`
+
+> [!WARNING]
+> Versions before 0.3.3 kept them inside the add-in's folder. When updating from one of those, first copy the files in its `templates/user` folder into the new version's `templates/user` folder. The add-in moves them when it starts.
 
 ## Quick Start
 
@@ -59,9 +72,8 @@ ParametricGuitarFretboardMaker/
 │   │   └── App.tsx                      # Main React app
 │   └── package.json
 ├── ui_dist/                             # Bundled offline UI build
-├── docs/
-│   ├── DEV_NOTES.md                     # Architecture & development workflow
-│   ├── QUICKSTART.md                    # Quick reference
+├── CHANGELOG.md
+├── LICENSE
 └── README.md
 ```
 
@@ -96,15 +108,6 @@ ParametricGuitarFretboardMaker/
 3. Build the UI: `npm run build`
 4. The add-in is ready to run in Fusion
 
-### Development Workflow
-
-See [docs/DEV_NOTES.md](docs/DEV_NOTES.md) for:
-- Architecture decisions
-- Event handling patterns
-- Parameter sync protocol
-- Timeline system constraints
-- Testing strategies
-
 ### Building the UI
 
 ```bash
@@ -116,14 +119,9 @@ npm run preview  # Preview production build
 
 The production build is bundled into `ui_dist/` for offline use in Fusion.
 
-## Documentation
-
-- **[QUICKSTART.md](docs/QUICKSTART.md)** — Quick reference for users and developers
-- **[DEV_NOTES.md](docs/DEV_NOTES.md)** — Architecture, constraints, and development patterns
-
 ## License
 
-TBD
+[MIT](LICENSE)
 
 ## Author
 

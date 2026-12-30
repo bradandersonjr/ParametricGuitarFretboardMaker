@@ -11,7 +11,7 @@ import {
 import { addMessageHandler, openUrl, sendToPython } from "@/lib/fusion-bridge"
 import { problemReportUrl } from "@/lib/problem-report"
 import { isMetricUnit } from "@/lib/units"
-import { extractParamValue } from "@/lib/guitar-math"
+import { convertLength, extractParamValue } from "@/lib/guitar-math"
 import { isNutLengthInput, nutLengthFor, withNutLength, withSlotSpacing } from "@/lib/nut-length"
 import { EMPTY_RADIUS_SESSION, noteRadii, radiiOnEntering, type RadiusSession } from "@/lib/radius-mode"
 import type { ApplyResult, ModelPayload, ParameterGroup, PendingParam, ReportContext } from "@/types"
@@ -130,7 +130,7 @@ export function ParametersPage({
     updatePrefs({ groupOrder: newOrder })
   }, [sortedGroups, updatePrefs])
 
-  const unusedCount = payload?.groups.flatMap((g) => g.parameters).filter(isUnused).length ?? 0
+  const hasUnused = payload?.groups.some((g) => g.parameters.some(isUnused)) ?? false
 
   /** Props for a section that remembers whether it is collapsed */
   function sectionState(id: string) {
@@ -297,9 +297,13 @@ export function ParametersPage({
     setRadiusMode(derivedRadiusMode)
 
     const modeChanged = payload?.mode !== previousModeRef.current
-    const docUnitChanged = documentUnit !== previousDocUnitRef.current
+    const previousUnit = previousDocUnitRef.current
+    const docUnitChanged = documentUnit !== previousUnit
 
-    const shouldResetBaseline = !baselineSet || payload.mode === 'live' || docUnitChanged || (modeChanged && payload.mode !== 'template' && payload.mode !== 'imported')
+    // Loaded values are compared with the design they go into. Taking them as
+    // the baseline would make them look applied, so Apply would leave them out.
+    const isLoaded = payload.mode === 'template' || payload.mode === 'imported'
+    const shouldResetBaseline = !baselineSet || payload.mode === 'live' || ((docUnitChanged || modeChanged) && !isLoaded)
 
     if (shouldResetBaseline) {
       setOriginalExpressions(baseline)
@@ -312,14 +316,23 @@ export function ParametersPage({
       if (derivedRadiusMode === "compound") {
         radiusSessionRef.current = EMPTY_RADIUS_SESSION
       }
+    } else if (docUnitChanged && previousUnit) {
+      setOriginalExpressions((prev) => Object.fromEntries(
+        Object.entries(prev).map(([name, value]) => {
+          const isLength = paramMap[name]?.unitKind === "length" && value !== "" && !isNaN(Number(value))
+          return [name, isLength ? String(Number(convertLength(Number(value), previousUnit, documentUnit).toFixed(6))) : value]
+        })
+      ))
     }
+    // Radii and undo steps noted before the change are in the old unit
+    if (docUnitChanged) radiusSessionRef.current = EMPTY_RADIUS_SESSION
     previousDocUnitRef.current = documentUnit
     setParameterMap(paramMap)
     setDisplayValues(display)
     setPayloadValues(display)
     setEditStartValues({})
     setValidationErrors({})
-    if (modeChanged) {
+    if (modeChanged || docUnitChanged) {
       setHistory([])
       setHistoryIndex(-1)
       previousModeRef.current = payload?.mode
@@ -724,7 +737,7 @@ export function ParametersPage({
               </button>
             )}
           </div>
-          {unusedCount > 0 && (
+          {hasUnused && (
             <div className="mt-2 flex items-center gap-2">
               <Checkbox
                 id="hide-unused-settings"
@@ -732,7 +745,7 @@ export function ParametersPage({
                 onCheckedChange={(checked) => updatePrefs({ hideUnusedSettings: checked === true })}
               />
               <label htmlFor="hide-unused-settings" className="text-xs text-muted-foreground cursor-pointer select-none">
-                Hide {unusedCount} settings that don't change the model
+                Only show settings that change the model
               </label>
             </div>
           )}

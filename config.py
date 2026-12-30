@@ -18,6 +18,11 @@ PALETTE_NAME = 'Parametric Guitar: Fretboard Maker [BETA]'
 # Add-in root directory (absolute path to this folder)
 ADDIN_ROOT = os.path.dirname(os.path.abspath(__file__))
 
+# Where saved templates and preferences go, inside the user's profile. Not
+# derived from the folder name: renaming the folder must not lose them.
+DATA_VENDOR = 'bradandersonjr'
+DATA_DIRNAME = 'ParametricGuitarFretboardMaker'
+
 # Palette UI — always served from the local build.
 # For development: run `npm run dev` in ui/ and set to 'http://localhost:5173/'
 # For production: leave as None to use ui_dist/index.html

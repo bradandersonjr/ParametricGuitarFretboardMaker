@@ -106,7 +106,7 @@ function App() {
             {activePage === "templates" && (
               <TemplatesPage payload={payload} current={current} templateList={templateList} onTemplateLoaded={() => setActivePage("parameters")} />
             )}
-            {activePage === "reports" && <ReportsPage payload={payload} />}
+            {activePage === "reports" && <ReportsPage payload={current} />}
             {activePage === "changelog" && <ChangelogPage />}
             {activePage === "share" && (
               <SharePage

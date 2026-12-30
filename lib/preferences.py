@@ -1,16 +1,17 @@
 """
 User preferences persistence - synced between frontend localStorage and filesystem.
 Stores user settings like group order, reports precision, etc.
+
+The file is in the user's profile, see user_data.py.
 """
 
 import json
 import os
 from typing import Any, Dict
-from .. import config
 from . import fusionAddInUtils as futil
+from . import user_data
 
-# Path to preferences file in add-in root
-PREFS_FILE = os.path.join(config.ADDIN_ROOT, 'preferences.json')
+PREFS_FILE = str(user_data.PREFERENCES_FILE)
 
 # Default preferences structure
 DEFAULTS: Dict[str, Any] = {
@@ -25,14 +26,17 @@ DEFAULTS: Dict[str, Any] = {
         'nut',
         'heel',
         'frets',
-        'fret-markers',
+        'fret_markers',
         'scallops',
-        'fallaway',
+        'fall_away',
         'strings',
     ],
     'collapsedGroups': [],
     'hideUnusedSettings': False,
 }
+
+# Misspelled in the default order before 0.3.3, which put these sections last.
+_RENAMED_GROUPS = {'fret-markers': 'fret_markers', 'fallaway': 'fall_away'}
 
 
 def _normalize_preferences(stored: Dict[str, Any]) -> Dict[str, Any]:
@@ -49,6 +53,9 @@ def _normalize_preferences(stored: Dict[str, Any]) -> Dict[str, Any]:
         normalized['hideBetaDisclaimer'] = True
 
     normalized.pop('betaDisclaimerDismissedVersion', None)
+
+    if isinstance(normalized['groupOrder'], list):
+        normalized['groupOrder'] = [_RENAMED_GROUPS.get(group, group) for group in normalized['groupOrder']]
     return normalized
 
 

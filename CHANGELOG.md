@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   spreadsheet.
 - Tips next to eight of the General settings. They were already written, but
   never shown.
+- **Nut to heel end** in Reports: the length of the fretboard's edge, with the
+  rounding and Heel Extension the model uses.
 
 ### Changed
 
@@ -51,9 +53,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value could be changed
   ([#1](https://github.com/bradandersonjr/ParametricGuitarFretboardMaker/issues/1)).
   The pencil still opens the details.
+- Saved templates and preferences are kept in the user's profile instead of the
+  add-in's folder: `%APPDATA%\bradandersonjr\ParametricGuitarFretboardMaker` on
+  Windows, `~/Library/Application Support/bradandersonjr/ParametricGuitarFretboardMaker`
+  on a Mac. Any found in the old place are moved there when the add-in starts.
+- Neutral Fret and Fall-away Fret go up to 24, like Fret Count. They allowed 36.
+- Fret Markers and Fall-away are next to the other fret sections on the
+  Parameters page. They were at the bottom, because the default order had their
+  names wrong.
 
 ### Fixed
 
+- **Updating the add-in deleted saved templates.** They were inside the folder
+  that an update replaces. This protects updates from 0.3.3 on. When updating
+  from an older version, copy the files in its `templates/user` folder into the
+  new version's `templates/user` folder before starting it.
+- **Saving a template could replace another one without asking.** Using a name
+  that is already taken now asks first.
+- **A template loaded after changing the document's units was ignored.** If the
+  palette was open during the change, the template looked already applied, and
+  importing used the default values instead.
+- **The built-in presets made the nut too narrow.** The margin outside the outer
+  strings was too small. The 6-string is now 1.688 in (42.9 mm) wide instead of
+  1.576 in (40.0 mm), the 7-string 1.875 in (47.6 mm) instead of 1.688 in
+  (42.9 mm), and the bass 1.5 in (38.1 mm) instead of 1.313 in (33.3 mm). The
+  7-string's strings are also slightly further apart: 40 mm in total, not 38.1.
+- **Reports left out changes that were not applied yet.** It now shows the same
+  values as the Parameters page.
+- **Fretboard length in Reports was the distance to the last fret.** It is now
+  called Nut to last fret.
+- **The palette did not come back.** It hides when you switch to another
+  document, and now shows again when you return, with anything you typed.
+- **"Update available" could appear with nothing to download.** It compared with
+  the version being worked on instead of the latest release.
 - **Nut Length did nothing**
   ([#4](https://github.com/bradandersonjr/ParametricGuitarFretboardMaker/issues/4)).
   The template never used it: the width at the nut comes from Nut Slot Spacing,

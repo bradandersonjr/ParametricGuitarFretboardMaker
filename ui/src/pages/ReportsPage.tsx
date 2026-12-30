@@ -134,7 +134,7 @@ export function ReportsPage({ payload }: { payload: ModelPayload | null }) {
       <header className="px-4 py-3 border-b border-border shrink-0">
         <h1 className="text-sm font-bold tracking-tight font-heading">Reports</h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Computed specifications from your guitar parameters.
+          Computed from the values on the Parameters page, including changes you haven't applied yet.
         </p>
         <div className="mt-3">
           <PrecisionSlider value={precision} onChange={setPrecision} />
@@ -154,14 +154,17 @@ export function ReportsPage({ payload }: { payload: ModelPayload | null }) {
                   <div className="border-t border-border/50 my-1.5" />
                   <ValRow label="Scale difference" value={report.scaleDifference} unit={documentUnit} precision={precision} />
                   <ValRow label="Neutral fret" value={report.neutralFret} unit="" precision={0} />
-                  <ValRow label="Fretboard length (bass)" value={report.fretboardLengthBass} unit={documentUnit} precision={precision} />
-                  <ValRow label="Fretboard length (treble)" value={report.fretboardLengthTreble} unit={documentUnit} precision={precision} />
+                  <ValRow label="Nut to last fret (bass)" value={report.lastFretBass} unit={documentUnit} precision={precision} />
+                  <ValRow label="Nut to last fret (treble)" value={report.lastFretTreble} unit={documentUnit} precision={precision} />
+                  <ValRow label="Nut to heel end (bass)" value={report.heelEndBass} unit={documentUnit} precision={precision} />
+                  <ValRow label="Nut to heel end (treble)" value={report.heelEndTreble} unit={documentUnit} precision={precision} />
                 </>
               )}
               {!report.isMultiScale && (
                 <>
                   <div className="border-t border-border/50 my-1.5" />
-                  <ValRow label="Fretboard length" value={report.fretboardLengthBass} unit={documentUnit} precision={precision} />
+                  <ValRow label="Nut to last fret" value={report.lastFretBass} unit={documentUnit} precision={precision} />
+                  <ValRow label="Nut to heel end" value={report.heelEndBass} unit={documentUnit} precision={precision} />
                   <div className="text-xs text-muted-foreground/70 italic mt-1">
                     Single-scale (straight frets)
                   </div>

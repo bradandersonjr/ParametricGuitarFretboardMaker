@@ -1,3 +1,4 @@
+import { isMetricUnit } from "@/lib/units"
 import type { ModelPayload, Parameter } from "@/types"
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -48,8 +49,10 @@ export interface GuitarReport {
   // Multi-scale specifics
   neutralFret: number | null
   scaleDifference: number
-  fretboardLengthBass: number
-  fretboardLengthTreble: number
+  lastFretBass: number
+  lastFretTreble: number
+  heelEndBass: number | null
+  heelEndTreble: number | null
 }
 
 // ── Helpers ────────────────────────────────────────────────────────
@@ -57,7 +60,7 @@ export interface GuitarReport {
 const CM_PER_UNIT: Record<string, number> = { mm: 0.1, cm: 1, m: 100, in: 2.54, ft: 30.48 }
 
 /** Convert a length between units. Unknown units are returned unchanged. */
-function convertLength(value: number, from: string, to: string): number {
+export function convertLength(value: number, from: string, to: string): number {
   const fromCm = CM_PER_UNIT[from]
   const toCm = CM_PER_UNIT[to]
   if (from === to || fromCm === undefined || toCm === undefined) return value
@@ -139,6 +142,18 @@ export function computeFretPositions(
   return positions
 }
 
+/** Distance from the nut to the heel end of the fretboard, along one edge.
+ *
+ * This is the template's FretboardLengthBassRND and FretboardLengthTrebRND,
+ * which are formulas and so are not sent to the palette. They round the last
+ * fret to the nearest 1/8 of the template's own unit, then add the extension. */
+function heelEnd(lastFret: number, heelExtension: number | null, documentUnit: string): number | null {
+  if (heelExtension == null) return null
+  const templateUnit = isMetricUnit(documentUnit) ? "mm" : "in"
+  const rounded = Math.round(convertLength(lastFret, documentUnit, templateUnit) * 8) / 8
+  return convertLength(rounded, templateUnit, documentUnit) + heelExtension
+}
+
 /** Build a complete guitar report from the model payload. */
 export function buildGuitarReport(payload: ModelPayload): GuitarReport {
   const val = (name: string) => extractParamValue(payload, name)
@@ -163,6 +178,10 @@ export function buildGuitarReport(payload: ModelPayload): GuitarReport {
   }
 
   const fretPositions = computeFretPositions(scaleBass, scaleTreble, fretCount)
+  const lastFretBass = scaleBass * (1 - 1 / Math.pow(2, fretCount / 12))
+  const lastFretTreble = scaleTreble * (1 - 1 / Math.pow(2, fretCount / 12))
+  const heelExtension = val("HeelExtension")
+  const documentUnit = payload.documentUnit ?? "in"
 
   return {
     scaleLengthBass: scaleBass,
@@ -188,7 +207,9 @@ export function buildGuitarReport(payload: ModelPayload): GuitarReport {
     headstockThickness: val("HeadstockHeight"),
     neutralFret: val("NeutralFret"),
     scaleDifference: Math.abs(scaleBass - scaleTreble),
-    fretboardLengthBass: scaleBass * (1 - 1 / Math.pow(2, fretCount / 12)),
-    fretboardLengthTreble: scaleTreble * (1 - 1 / Math.pow(2, fretCount / 12)),
+    lastFretBass,
+    lastFretTreble,
+    heelEndBass: heelEnd(lastFretBass, heelExtension, documentUnit),
+    heelEndTreble: heelEnd(lastFretTreble, heelExtension, documentUnit),
   }
 }
