@@ -21,6 +21,8 @@ export interface Parameter {
   value?: number | null
   unit?: string
   group?: string    // set on extra params that have a pgfm-group tag
+  changesModel?: boolean       // false when nothing in the design uses it
+  derivedExpression?: string   // set on Nut Length when it follows Nut Slot Spacing
 }
 
 export interface ParameterGroup {

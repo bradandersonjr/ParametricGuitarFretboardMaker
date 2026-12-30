@@ -99,6 +99,8 @@ Save your file as my_template.json in the user/ subfolder
 
 All length parameters should include both imperial and metric variants for full compatibility.
 
+NutLength is not in defaults.json because it is worked out from NutSlotSpacing, StringCount and MarginNut. To change the width at the nut in a template, change NutSlotSpacing.
+
 ---
 
 ## Fusion Template Files (Advanced)

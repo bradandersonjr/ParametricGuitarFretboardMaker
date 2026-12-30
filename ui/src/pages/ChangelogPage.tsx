@@ -23,8 +23,11 @@ export function ChangelogPage() {
             <ul className="text-xs text-muted-foreground space-y-1 ml-4 list-disc list-inside">
               <li>A message now shows while Fusion is rebuilding, and closes once it is responding again</li>
               <li>Changes that could not be applied can be reported on GitHub with one button</li>
+              <li>Settings that don't change the model now say so</li>
               <li>Applying several changes at once is faster: they now share one rebuild</li>
               <li>Switching the radius to or from Flat now takes a few seconds instead of up to 50</li>
+              <li>Fixed: Nut Length did nothing. It now sets the width of the fretboard at the nut</li>
+              <li>Fixed: a setting given a formula in Fusion showed the default value instead of its own</li>
               <li>Fixed: a newly opened palette showed default values, in inches, instead of the design's</li>
               <li>Fixed: Reports listed the wrong treble-side fret positions in Single Scale</li>
               <li>Fixed: blank thickness and nut spacing rows in Reports</li>

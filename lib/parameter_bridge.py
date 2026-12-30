@@ -13,6 +13,7 @@ Sub-modules (extracted for clarity):
   - fingerprint.py    — design fingerprint detection
   - validation.py     — parameter value validation
   - feature_toggles.py — zero fret, blind frets, heel curve, radius mode, hole remap
+  - parameter_use.py  — which settings change the model, and the Nut Length link
 """
 
 import re
@@ -40,6 +41,7 @@ from .feature_toggles import (                          # noqa: F401
     radius_mode_expressions, remap_hole_to_selection_set, get_option_states,
     set_together, get_remembered_radii,
 )
+from .parameter_use import describe_use, link_nut_length  # noqa: F401
 
 # Internal imports used by this module
 from .schema import get_editable_names as _get_editable_names
@@ -253,6 +255,8 @@ def build_schema_payload(design: adsk.fusion.Design = None):
                     param['expression'] = metric_default
                     param['default'] = metric_default
 
+    describe_use(groups, design)
+
     payload = {
         'schemaVersion': schema.get('schemaVersion', 'unknown'),
         'templateVersion': schema.get('templateVersion', 'unknown'),
@@ -346,6 +350,8 @@ def build_ui_payload(design: adsk.fusion.Design):
                     metric_val = imperial_val * 25.4
                     param['expression'] = f"{metric_val} {param['unit']}"
                     param['value'] = metric_val
+
+    describe_use(groups, design)
 
     from .fingerprint import FINGERPRINT_PARAM
     extra_names = [name for name in live_params if name not in schema_param_names and name != FINGERPRINT_PARAM]

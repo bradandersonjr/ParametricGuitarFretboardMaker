@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that opens a new GitHub issue in the browser, with the errors, versions, units
   and attempted changes filled in. Nothing is sent until the user submits it.
   Document and folder names are left out, because reports are public.
+- **Settings that don't change the model say so.** 24 of the 55 settings, such as
+  Nut Height, the headstock and body sizes, and the string gauges, are not used
+  by the fretboard template. They now carry a "Doesn't change the model" label.
+  A setting used in the open design, by a sketch of your own for example, does
+  not get the label.
 
 ### Changed
 
@@ -37,6 +42,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Nut Length did nothing**
+  ([#4](https://github.com/bradandersonjr/ParametricGuitarFretboardMaker/issues/4)).
+  The template never used it: the width at the nut comes from Nut Slot Spacing,
+  String Count and Margin Nut. Typing a Nut Length now sets the Nut Slot Spacing
+  that gives it, and changing any of those three updates Nut Length. It used to
+  start at 1.652 in (41.96 mm), which did not match the model, and now shows the
+  real 1.5755 in (40.02 mm). The model itself has not changed.
+- A setting given a formula in Fusion showed the template's default value in the
+  palette. It now shows what the formula works out to.
 - **A newly opened palette showed default values instead of the design's.** The
   page checked for Fusion once, as it loaded, but Fusion connects slightly
   later. The page took itself to be in a browser and used placeholder values,

@@ -856,6 +856,7 @@ def _build_template_payload(parameters: dict, mode: str, template_name: str = ''
         groups.append(group)
 
     groups.sort(key=lambda g: g['order'])
+    parameter_bridge.describe_use(groups, design)
 
     return {
         'schemaVersion': schema.get('schemaVersion', 'unknown'),
@@ -1115,6 +1116,7 @@ def _apply_pending(pending: dict) -> dict:
         design = adsk.fusion.Design.cast(app.activeProduct)
         if not design:
             return _apply_failure('The fretboard template opened, but Fusion did not make it active.')
+        parameter_bridge.link_nut_length(design)
 
     # Also marks fretboards that predate the fingerprint, so the palette
     # recognizes them from here on.

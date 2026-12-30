@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { onMessageFromPython, sendToPython, signalReady } from "@/lib/fusion-bridge"
+import { withRealNutLength } from "@/lib/nut-length"
 import type { ModelPayload, TemplateListPayload } from "@/types"
 
 export function useModelPayload() {
@@ -12,7 +13,7 @@ export function useModelPayload() {
       if (action === "PUSH_MODEL_STATE") {
         try {
           const data: ModelPayload = JSON.parse(dataJson)
-          setPayload(data)
+          setPayload(withRealNutLength(data))
           setConnected(true)
         } catch (e) {
           console.error("[useModelPayload] parse error:", e)

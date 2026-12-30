@@ -11,6 +11,8 @@ import {
 import { addMessageHandler, openUrl, sendToPython } from "@/lib/fusion-bridge"
 import { problemReportUrl } from "@/lib/problem-report"
 import { isMetricUnit } from "@/lib/units"
+import { extractParamValue } from "@/lib/guitar-math"
+import { isNutLengthInput, nutLengthFor, withNutLength, withSlotSpacing } from "@/lib/nut-length"
 import { EMPTY_RADIUS_SESSION, noteRadii, radiiOnEntering, type RadiusSession } from "@/lib/radius-mode"
 import type { ApplyResult, ModelPayload, ParameterGroup, PendingParam, ReportContext } from "@/types"
 import { X, LayoutGrid, Search, Undo2, Redo2, RefreshCw, RotateCcw, Check, GripVertical, Bug } from "lucide-react"
@@ -85,6 +87,8 @@ export function ParametersPage({
 
   const isInitial = !payload?.hasFingerprint
   const documentUnit = payload?.documentUnit ?? "in"
+  // Set while Nut Length follows Nut Slot Spacing
+  const nutLengthExpression = payload?.groups.flatMap((g) => g.parameters).find((p) => p.name === "NutLength")?.derivedExpression
 
   // ── Group reordering via drag-and-drop ──────────────────────────
   const [prefs, updatePrefs] = usePreferences()
@@ -171,12 +175,16 @@ export function ParametersPage({
         const defaultVal = isMetric && param.defaultMetric ? param.defaultMetric : param.default ?? ""
         const expr = param.expression ?? defaultVal ?? ""
         const isParamRef = /^[A-Za-z_][A-Za-z0-9_]*$/.test(expr)
-        const numericMatch = expr.match(/^([\d.]+)/)
+        const numericMatch = expr.match(/^([\d.]+)\s*[a-z]*$/i)
+        // A formula typed in Fusion shows what it works out to
+        const computed = isParamRef || numericMatch ? null : extractParamValue(payload, param.name)
         const rawDisplayVal = isParamRef
           ? expr
           : numericMatch
             ? numericMatch[1]
-            : (defaultVal?.match(/^([\d.]+)/)?.[1] ?? expr)
+            : computed !== null
+              ? String(Number(computed.toFixed(6)))
+              : (defaultVal?.match(/^([\d.]+)/)?.[1] ?? expr)
 
         const displayVal = isParamRef ? rawDisplayVal : stripTrailingZeros(rawDisplayVal)
 
@@ -322,24 +330,30 @@ export function ParametersPage({
       if (isNaN(numValue)) continue
 
       const isLengthInMm = limits.unitKind === 'length' && isMetricUnit(documentUnit)
-      const minVal = isLengthInMm ? limits.minMetric : limits.min
-      const maxVal = isLengthInMm ? limits.maxMetric : limits.max
+      let minVal: number | null | undefined = isLengthInMm ? limits.minMetric : limits.min
+      let maxVal: number | null | undefined = isLengthInMm ? limits.maxMetric : limits.max
+      if (nutLengthExpression && name === "NutLength") {
+        // It can be whatever the slot spacing's own limits allow
+        const slots = parameterMap["NutSlotSpacing"]
+        minVal = nutLengthFor((isLengthInMm ? slots?.minMetric : slots?.min) ?? NaN, displayValues)
+        maxVal = nutLengthFor((isLengthInMm ? slots?.maxMetric : slots?.max) ?? NaN, displayValues)
+      }
 
       if (minVal == null && maxVal == null) continue
 
       const unitSuffix = isLengthInMm ? ' mm' : ''
 
       if (minVal != null && numValue < minVal) {
-        newErrors[name] = `Min: ${minVal.toFixed(1)}${unitSuffix}`
+        newErrors[name] = `Min: ${minVal}${unitSuffix}`
       } else if (maxVal != null && numValue > maxVal) {
-        newErrors[name] = `Max: ${maxVal.toFixed(1)}${unitSuffix}`
+        newErrors[name] = `Max: ${maxVal}${unitSuffix}`
       }
     }
     setValidationErrors(newErrors)
     if (Object.keys(newErrors).length === 0) {
       setShowErrorFilter(false)
     }
-  }, [displayValues, parameterMap, documentUnit, radiusMode])
+  }, [displayValues, parameterMap, documentUnit, radiusMode, nutLengthExpression])
 
   // ── Derived values ─────────────────────────────────────────────
   const finalDisplayValues = useMemo(() => {
@@ -384,11 +398,23 @@ export function ParametersPage({
       if (radiusMode === "straight" && name === "NutRadius") {
         next["HeelRadius"] = newVal
       }
+      if (nutLengthExpression && name === "NutLength") return withSlotSpacing(next)
+      if (isNutLengthInput(name)) return updateNutLength(next)
       return next
     })
   }
 
+  /** Bring Nut Length in line with the values it follows, if it is linked to them. */
+  function updateNutLength(values: Record<string, string>): Record<string, string> {
+    return nutLengthExpression ? withNutLength(values) : values
+  }
+
   function handleParamBlur(name: string, currentValOverride?: string) {
+    if (nutLengthExpression && name === "NutLength") {
+      // Typing a length really edits the slot spacing, so that is what undo restores
+      setDisplayValues(updateNutLength)
+      name = "NutSlotSpacing"
+    }
     const currentVal = currentValOverride ?? displayValues[name] ?? ""
     const startVal = editStartValues[name] ?? originalExpressions[name] ?? ""
 
@@ -435,6 +461,7 @@ export function ParametersPage({
   }
 
   function handleParamFocus(name: string) {
+    if (nutLengthExpression && name === "NutLength") name = "NutSlotSpacing"
     if (!editStartValues.hasOwnProperty(name)) {
       setEditStartValues((prev) => ({
         ...prev,
@@ -446,7 +473,7 @@ export function ParametersPage({
   function handleUndo() {
     if (!canUndo) return
     const entry = history[historyIndex]
-    setDisplayValues((prev) => ({ ...prev, [entry.name]: entry.oldVal }))
+    setDisplayValues((prev) => updateNutLength({ ...prev, [entry.name]: entry.oldVal }))
     setHistoryIndex(historyIndex - 1)
   }
 
@@ -462,7 +489,7 @@ export function ParametersPage({
         next[entry.name] = entry.oldVal
         newIndex--
       }
-      return next
+      return updateNutLength(next)
     })
     setHistoryIndex(newIndex)
   }
@@ -470,7 +497,7 @@ export function ParametersPage({
   function handleRedo() {
     if (!canRedo) return
     const entry = history[historyIndex + 1]
-    setDisplayValues((prev) => ({ ...prev, [entry.name]: entry.newVal }))
+    setDisplayValues((prev) => updateNutLength({ ...prev, [entry.name]: entry.newVal }))
     setHistoryIndex(historyIndex + 1)
   }
 
@@ -486,7 +513,7 @@ export function ParametersPage({
         next[entry.name] = entry.newVal
         newIndex++
       }
-      return next
+      return updateNutLength(next)
     })
     setHistoryIndex(newIndex)
   }
@@ -516,6 +543,7 @@ export function ParametersPage({
 
   function buildExpression(name: string, displayVal: string): string {
     const unit = parameterMap[name]?.unit || ""
+    if (nutLengthExpression && name === "NutLength") return nutLengthExpression
     if (!displayVal) return ""
     if (scaleMode === "single" && name === "ScaleLengthTreb") return "ScaleLengthBass"
     if (radiusMode === "straight" && name === "HeelRadius") return "NutRadius"

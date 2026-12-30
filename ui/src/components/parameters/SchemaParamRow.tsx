@@ -33,6 +33,11 @@ export function SchemaParamRow({
       : radiusMode === "straight" && param.name === "NutRadius"
         ? "Fretboard Radius"
         : param.label
+  const note = param.derivedExpression
+    ? { text: "Sets Nut Slot Spacing", title: "Nut Length is the width of the fretboard at the nut: Nut Slot Spacing between the strings, plus Margin Nut on each side." }
+    : param.changesModel === false
+      ? { text: "Doesn't change the model", title: "The fretboard doesn't use this value. Some appear in Reports, and you can use any of them in your own sketches and features." }
+      : null
 
   return (
     <>
@@ -53,7 +58,17 @@ export function SchemaParamRow({
           >
             <div className="flex items-center gap-3">
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-foreground mb-0.5">{label}</p>
+                <p className="text-xs font-medium text-foreground mb-0.5">
+                  {label}
+                  {note && (
+                    <span
+                      title={note.title}
+                      className="ml-1.5 px-1.5 py-0.5 rounded-full bg-muted text-[10px] text-muted-foreground whitespace-nowrap"
+                    >
+                      {note.text}
+                    </span>
+                  )}
+                </p>
                 <p className="text-xs text-muted-foreground">{param.description}</p>
               </div>
               <div
