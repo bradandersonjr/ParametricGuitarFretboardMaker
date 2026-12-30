@@ -8,10 +8,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { sendToPython } from "@/lib/fusion-bridge"
+import { addMessageHandler, openUrl, sendToPython } from "@/lib/fusion-bridge"
+import { problemReportUrl } from "@/lib/problem-report"
 import { isMetricUnit } from "@/lib/units"
-import type { ModelPayload, ParameterGroup, PendingParam } from "@/types"
-import { X, LayoutGrid, Search, Undo2, Redo2, RefreshCw, RotateCcw, Check, GripVertical } from "lucide-react"
+import { EMPTY_RADIUS_SESSION, noteRadii, radiiOnEntering, type RadiusSession } from "@/lib/radius-mode"
+import type { ApplyResult, ModelPayload, ParameterGroup, PendingParam, ReportContext } from "@/types"
+import { X, LayoutGrid, Search, Undo2, Redo2, RefreshCw, RotateCcw, Check, GripVertical, Bug } from "lucide-react"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { HistoryPopover, IconTooltip } from "@/components/HistoryPopover"
 import { OptionsPanel } from "@/components/OptionsPanel"
@@ -70,6 +72,8 @@ export function ParametersPage({
   const [baselineSet, setBaselineSet] = useState(false)
   const [editStartValues, setEditStartValues] = useState<Record<string, string>>({})
   const [showErrorFilter, setShowErrorFilter] = useState(false)
+  const [applyErrors, setApplyErrors] = useState<string[]>([])
+  const [reportContext, setReportContext] = useState<ReportContext | undefined>()
   const [pendingParams, setPendingParams] = useState<PendingParam[]>([])
   const [activeAddFormGroupId, setActiveAddFormGroupId] = useState<string | null>(null)
   const [activeAddFormCustomCategoryId, setActiveAddFormCustomCategoryId] = useState<string | null>(null)
@@ -77,7 +81,7 @@ export function ParametersPage({
 
   const previousModeRef = useRef<string | undefined>(undefined)
   const previousDocUnitRef = useRef<string | undefined>(undefined)
-  const radiusCacheRef = useRef<{ nutRadius: string | null; heelRadius: string | null }>({ nutRadius: null, heelRadius: null })
+  const radiusSessionRef = useRef<RadiusSession>(EMPTY_RADIUS_SESSION)
 
   const isInitial = !payload?.hasFingerprint
   const documentUnit = payload?.documentUnit ?? "in"
@@ -131,6 +135,27 @@ export function ParametersPage({
     for (const p of pendingParams) names.add(p.name)
     return names
   }, [payload, pendingParams])
+
+  // ── Apply errors ────────────────────────────────────────────────
+  // Every result replaces the last one, so a successful apply clears the
+  // banner. Reopening the palette can be for a different design, so nothing
+  // noted about the last one may carry over.
+  useEffect(() => {
+    return addMessageHandler((action, dataJson) => {
+      if (action === "PALETTE_RESHOWN") {
+        setApplyErrors([])
+        radiusSessionRef.current = EMPTY_RADIUS_SESSION
+      } else if (action === "APPLY_RESULT") {
+        try {
+          const result: ApplyResult = JSON.parse(dataJson)
+          setApplyErrors(result.errors ?? [])
+          setReportContext(result.report)
+        } catch (e) {
+          console.error("[ParametersPage] apply result parse error:", e)
+        }
+      }
+    })
+  }, [])
 
   // ── Sync state from payload ─────────────────────────────────────
   useEffect(() => {
@@ -262,7 +287,7 @@ export function ParametersPage({
       // When baseline is flat/straight, keep the cache so switching back
       // to compound can still restore the pre-flat/pre-straight values.
       if (derivedRadiusMode === "compound") {
-        radiusCacheRef.current = { nutRadius: null, heelRadius: null }
+        radiusSessionRef.current = EMPTY_RADIUS_SESSION
       }
     }
     previousDocUnitRef.current = documentUnit
@@ -470,7 +495,7 @@ export function ParametersPage({
     setDisplayValues({ ...originalExpressions })
     setScaleMode(originalScaleMode)
     setRadiusMode(originalRadiusMode)
-    radiusCacheRef.current = { nutRadius: null, heelRadius: null }
+    radiusSessionRef.current = EMPTY_RADIUS_SESSION
     setHistory([])
     setHistoryIndex(-1)
   }
@@ -481,6 +506,12 @@ export function ParametersPage({
 
   function handlePendingParamChange(id: string, value: string) {
     setPendingParams((prev) => prev.map((p) => p.id === id ? { ...p, value } : p))
+  }
+
+  function defaultDisplayValue(name: string): string {
+    const param = payload?.groups.flatMap((g) => g.parameters).find((p) => p.name === name)
+    const value = isMetricUnit(documentUnit) && param?.defaultMetric ? param.defaultMetric : param?.default
+    return stripTrailingZeros(value ?? "")
   }
 
   function buildExpression(name: string, displayVal: string): string {
@@ -558,37 +589,14 @@ export function ParametersPage({
                 if (value === "compound" || value === "straight" || value === "flat") {
                   const prevMode = radiusMode
 
-                  // Cache compound values when leaving compound mode
-                  if (prevMode === "compound" && value !== "compound") {
-                    radiusCacheRef.current = {
-                      nutRadius: displayValues["NutRadius"] ?? null,
-                      heelRadius: displayValues["HeelRadius"] ?? null,
-                    }
-                  }
-
-                  // Cache NutRadius when leaving straight mode (only if no compound cache yet)
-                  if (prevMode === "straight" && value !== "straight" && !radiusCacheRef.current.nutRadius) {
-                    radiusCacheRef.current = {
-                      nutRadius: displayValues["NutRadius"] ?? null,
-                      heelRadius: null,
-                    }
-                  }
-
-                  // Update displayValues for mode transitions
-                  if (value === "compound") {
-                    const cached = radiusCacheRef.current
-                    if (cached.nutRadius || cached.heelRadius) {
-                      setDisplayValues(prev => ({
-                        ...prev,
-                        ...(cached.nutRadius ? { NutRadius: cached.nutRadius } : {}),
-                        ...(cached.heelRadius ? { HeelRadius: cached.heelRadius } : {}),
-                      }))
-                    }
-                  } else if (value === "straight" && prevMode === "flat") {
-                    const cached = radiusCacheRef.current
-                    if (cached.nutRadius) {
-                      setDisplayValues(prev => ({ ...prev, NutRadius: cached.nutRadius! }))
-                    }
+                  const shown = { nut: displayValues["NutRadius"] ?? "", heel: displayValues["HeelRadius"] ?? "" }
+                  radiusSessionRef.current = noteRadii(radiusSessionRef.current, prevMode, shown)
+                  const radii = radiiOnEntering(
+                    value, prevMode, shown, radiusSessionRef.current, payload?.rememberedRadii,
+                    { nut: defaultDisplayValue("NutRadius"), heel: defaultDisplayValue("HeelRadius") },
+                  )
+                  if (radii) {
+                    setDisplayValues(prev => ({ ...prev, NutRadius: radii.nut, HeelRadius: radii.heel }))
                   }
 
                   setRadiusMode(value)
@@ -666,6 +674,36 @@ export function ParametersPage({
                 onClick={() => setShowErrorFilter(false)}
                 className="p-0.5 hover:bg-red-100 dark:hover:bg-red-900/40 rounded transition-colors shrink-0"
                 title="Show all parameters"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {applyErrors.length > 0 && (
+          <div className="px-4 pb-3">
+            <div role="alert" className="rounded-md border border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/40 px-3 py-2 text-xs text-red-800 dark:text-red-200 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold">Some changes were not applied</p>
+                <ul className="mt-1 space-y-0.5 max-h-32 overflow-y-auto break-words">
+                  {applyErrors.map((message, i) => <li key={i}>{message}</li>)}
+                </ul>
+                <button
+                  onClick={() => openUrl(problemReportUrl(applyErrors, reportContext))}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded border border-current px-2 py-1 font-semibold hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
+                >
+                  <Bug size={12} />
+                  Report on GitHub
+                </button>
+                <p className="mt-1 opacity-80">
+                  Opens a filled-in report in your browser. You can edit it first, and nothing is sent until you submit it. Reports are public and need a GitHub account.
+                </p>
+              </div>
+              <button
+                onClick={() => setApplyErrors([])}
+                className="p-0.5 hover:bg-red-100 dark:hover:bg-red-900/40 rounded transition-colors shrink-0"
+                title="Dismiss"
               >
                 <X size={12} />
               </button>
@@ -885,58 +923,49 @@ export function ParametersPage({
                 groupId: p.groupId,
               }))
 
-              if (radiusModeChanged && !isInitial) {
-                sendToPython("SET_RADIUS_MODE", { mode: radiusMode })
-                setTimeout(() => {
-                  applyParameterChanges()
-                }, 200)
+              if (isInitial) {
+                const changedParams: Record<string, string> = {}
+                for (const [name, displayVal] of Object.entries(finalDisplayValues)) {
+                  const original = originalExpressions[name]
+                  const isScaleModeChange = name === "ScaleLengthTreb" && scaleModeChanged
+                  if (original === undefined || !expressionsEqual(displayVal, original) || isScaleModeChange) {
+                    changedParams[name] = buildExpression(name, displayVal)
+                  }
+                }
+
+                if (radiusModeChanged) {
+                  const flatValue = isMetricUnit(payload?.documentUnit) ? '254000 mm' : '10000 in'
+                  if (radiusMode === 'flat') {
+                    changedParams['NutRadius'] = flatValue
+                    changedParams['HeelRadius'] = flatValue
+                  } else if (radiusMode === 'straight') {
+                    changedParams['HeelRadius'] = 'NutRadius'
+                  } else if (radiusMode === 'compound') {
+                    if (!changedParams['NutRadius']) {
+                      changedParams['NutRadius'] = originalExpressions['NutRadius'] || ''
+                    }
+                    if (!changedParams['HeelRadius']) {
+                      changedParams['HeelRadius'] = originalExpressions['HeelRadius'] || ''
+                    }
+                  }
+                }
+
+                setHistory([])
+                setHistoryIndex(-1)
+                sendToPython("APPLY_PARAMS", { updates: changedParams, creates })
               } else {
-                applyParameterChanges()
-              }
-
-              function applyParameterChanges() {
-                if (isInitial) {
-                  const changedParams: Record<string, string> = {}
-                  for (const [name, displayVal] of Object.entries(finalDisplayValues)) {
-                    const original = originalExpressions[name]
-                    const isScaleModeChange = name === "ScaleLengthTreb" && scaleModeChanged
-                    if (original === undefined || !expressionsEqual(displayVal, original) || isScaleModeChange) {
-                      changedParams[name] = buildExpression(name, displayVal)
-                    }
+                const changed: Record<string, string> = {}
+                for (const [name, displayVal] of Object.entries(finalDisplayValues)) {
+                  const original = originalExpressions[name]
+                  const isScaleModeChange = name === "ScaleLengthTreb" && scaleModeChanged
+                  if (original !== undefined && (!expressionsEqual(displayVal, original) || isScaleModeChange)) {
+                    changed[name] = buildExpression(name, displayVal)
                   }
-
-                  if (radiusModeChanged) {
-                    const flatValue = isMetricUnit(payload?.documentUnit) ? '254000 mm' : '10000 in'
-                    if (radiusMode === 'flat') {
-                      changedParams['NutRadius'] = flatValue
-                      changedParams['HeelRadius'] = flatValue
-                    } else if (radiusMode === 'straight') {
-                      changedParams['HeelRadius'] = 'NutRadius'
-                    } else if (radiusMode === 'compound') {
-                      if (!changedParams['NutRadius']) {
-                        changedParams['NutRadius'] = originalExpressions['NutRadius'] || ''
-                      }
-                      if (!changedParams['HeelRadius']) {
-                        changedParams['HeelRadius'] = originalExpressions['HeelRadius'] || ''
-                      }
-                    }
-                  }
-
-                  setHistory([])
-                  setHistoryIndex(-1)
-                  sendToPython("APPLY_PARAMS", { updates: changedParams, creates })
-                } else {
-                  const changed: Record<string, string> = {}
-                  for (const [name, displayVal] of Object.entries(finalDisplayValues)) {
-                    const original = originalExpressions[name]
-                    const isScaleModeChange = name === "ScaleLengthTreb" && scaleModeChanged
-                    if (original !== undefined && (!expressionsEqual(displayVal, original) || isScaleModeChange)) {
-                      changed[name] = buildExpression(name, displayVal)
-                    }
-                  }
-                  if (Object.keys(changed).length > 0 || creates.length > 0) {
-                    sendToPython("APPLY_PARAMS", { updates: changed, creates })
-                  }
+                }
+                // Sent for a mode change even with nothing else to apply:
+                // the add-in answers with the design's new values.
+                if (Object.keys(changed).length > 0 || creates.length > 0 || radiusModeChanged) {
+                  sendToPython("APPLY_PARAMS", { updates: changed, creates, ...(radiusModeChanged ? { radiusMode } : {}) })
                 }
               }
             }}

@@ -10,12 +10,17 @@ import adsk.core
 import adsk.fusion
 import os
 import re
+import subprocess
+import sys
+import traceback
 from datetime import date
 from ...lib import fusionAddInUtils as futil
 from ... import config
 from ...lib import parameter_bridge
 from ...lib import preferences
 from ...lib import csv_converter
+from ...lib import work_status
+from ...lib import problem_report
 from ...lib.deferred_ops import make_deferred_op
 
 app = adsk.core.Application.get()
@@ -99,35 +104,28 @@ def _zero_fret_handler(design, op):
 def _blind_frets_handler(design, op):
     return parameter_bridge.toggle_blind_frets(design, op.get('enabled', False))
 
-def _radius_mode_handler(design, op):
-    return parameter_bridge.set_radius_mode(design, op)
-
 def _heel_curve_handler(design, op):
     return parameter_bridge.toggle_heel_curve(design, op.get('enabled', False))
 
 
 # Each make_deferred_op returns (event_id, pending_holder, queue_fn, handler_fn)
 _HOLE_EVENT_ID, _hole_pending, _queue_hole_op, _deferred_hole_handler = make_deferred_op(
-    'holePositionOp', 'hole remap', _hole_handler, 'HOLE_POSITION_RESULT')
+    'holePositionOp', 'hole remap', _hole_handler, 'HOLE_POSITION_RESULT', 'Moving the fret markers')
 
 _ZERO_FRET_EVENT_ID, _zf_pending, _queue_zero_fret_op, _deferred_zero_fret_handler = make_deferred_op(
-    'zeroFretOp', 'zero-fret toggle', _zero_fret_handler, 'ZERO_FRET_RESULT')
+    'zeroFretOp', 'zero-fret toggle', _zero_fret_handler, 'ZERO_FRET_RESULT', 'Switching Zero Fret')
 
 _BLIND_FRETS_EVENT_ID, _bf_pending, _queue_blind_frets_op, _deferred_blind_frets_handler = make_deferred_op(
-    'blindFretsOp', 'blind-frets toggle', _blind_frets_handler, 'BLIND_FRETS_RESULT')
-
-_RADIUS_MODE_EVENT_ID, _rm_pending, _queue_radius_mode_op, _deferred_radius_mode_handler = make_deferred_op(
-    'radiusModeOp', 'radius mode change', _radius_mode_handler, 'RADIUS_MODE_RESULT')
+    'blindFretsOp', 'blind-frets toggle', _blind_frets_handler, 'BLIND_FRETS_RESULT', 'Switching Blind Frets')
 
 _HEEL_CURVE_EVENT_ID, _hc_pending, _queue_heel_curve_op, _deferred_heel_curve_handler = make_deferred_op(
-    'heelCurveOp', 'heel curve toggle', _heel_curve_handler, 'HEEL_CURVE_RESULT')
+    'heelCurveOp', 'heel curve toggle', _heel_curve_handler, 'HEEL_CURVE_RESULT', 'Switching Heel Curve')
 
 # All factory-generated event IDs for bulk registration/unregistration
 _FACTORY_EVENTS = [
     (_HOLE_EVENT_ID, _deferred_hole_handler),
     (_ZERO_FRET_EVENT_ID, _deferred_zero_fret_handler),
     (_BLIND_FRETS_EVENT_ID, _deferred_blind_frets_handler),
-    (_RADIUS_MODE_EVENT_ID, _deferred_radius_mode_handler),
     (_HEEL_CURVE_EVENT_ID, _deferred_heel_curve_handler),
 ]
 
@@ -136,7 +134,6 @@ _ACTION_HANDLERS = {
     'REMAP_HOLE_TO_SELECTION_SET': _queue_hole_op,
     'TOGGLE_ZERO_FRET': _queue_zero_fret_op,
     'TOGGLE_BLIND_FRETS': _queue_blind_frets_op,
-    'SET_RADIUS_MODE': _queue_radius_mode_op,
     'TOGGLE_HEEL_CURVE': _queue_heel_curve_op,
 }
 
@@ -206,6 +203,9 @@ def start(is_startup=False):
     timeline_event = app.registerCustomEvent(_TIMELINE_EVENT_ID)
     futil.add_handler(timeline_event, _deferred_timeline_handler)
 
+    check_event = app.registerCustomEvent(work_status.CHECK_EVENT_ID)
+    futil.add_handler(check_event, work_status.on_check_event)
+
     # Register all factory-generated deferred events
     for event_id, handler_fn in _FACTORY_EVENTS:
         evt = app.registerCustomEvent(event_id)
@@ -249,6 +249,7 @@ def stop():
     # Unregister manual deferred events
     app.unregisterCustomEvent(_APPLY_EVENT_ID)
     app.unregisterCustomEvent(_TIMELINE_EVENT_ID)
+    app.unregisterCustomEvent(work_status.CHECK_EVENT_ID)
 
     # Unregister all factory-generated deferred events
     for event_id, _ in _FACTORY_EVENTS:
@@ -388,6 +389,12 @@ def palette_incoming(args: adsk.core.HTMLEventArgs):
 
     elif action == 'GET_MODEL_STATE':
         _on_refresh_request()
+
+    elif action == 'WORK_SHOWN':
+        work_status.on_shown(args.data)
+
+    elif action == 'WORK_CHECKED':
+        work_status.on_checked()
 
     elif action == 'APPLY_PARAMS':
         _on_apply_params(args.data)
@@ -617,10 +624,14 @@ def _on_open_url(data_json):
 
 
 def _on_open_templates_folder():
-    """Open the user templates folder in Windows Explorer."""
+    """Open the user templates folder in Explorer or Finder."""
     os.makedirs(USER_TEMPLATES_DIR, exist_ok=True)
     try:
-        os.startfile(USER_TEMPLATES_DIR)
+        if sys.platform == 'darwin':
+            # os.startfile only exists on Windows.
+            subprocess.run(['open', USER_TEMPLATES_DIR], check=True)
+        else:
+            os.startfile(USER_TEMPLATES_DIR)
         futil.log(f'{CMD_NAME}: Opened templates folder: {USER_TEMPLATES_DIR}')
     except Exception as e:
         futil.log(f'{CMD_NAME}: Error opening templates folder: {e}',
@@ -992,52 +1003,95 @@ def _on_apply_params(data_json):
                   adsk.core.LogLevels.ErrorLogLevel)
         return
 
-    palette = ui.palettes.itemById(PALETTE_ID)
-    if palette:
-        palette.sendInfoToHTML('COMPUTING', '{}')
-
     app.fireCustomEvent(_APPLY_EVENT_ID)
 
 
+def _apply_failure(message: str) -> dict:
+    """Return an apply result that reports a single error."""
+    futil.log(f'{CMD_NAME}: {message}', adsk.core.LogLevels.ErrorLogLevel)
+    return {'updated': 0, 'created': 0, 'errors': [message]}
+
+
 def _deferred_apply_handler(args: adsk.core.CustomEventArgs):
-    """Runs on the Fusion main thread — does the actual apply work."""
-    global _pending_apply, _owner_document
+    """Runs on the Fusion main thread — applies the pending change and reports back."""
+    global _pending_apply
 
     pending = _pending_apply
     _pending_apply = None
 
-    if pending is None:
-        return
+    if pending is not None:
+        work_status.run(lambda: _apply_and_report(pending))
+
+
+def _apply_and_report(pending: dict) -> bool:
+    """Apply a pending change, then send the palette the result and the new values."""
+    trace = ''
+    try:
+        result = _apply_pending(pending)
+    except Exception:
+        futil.log(f'{CMD_NAME}: Apply failed:\n{traceback.format_exc()}',
+                  adsk.core.LogLevels.ErrorLogLevel)
+        trace = problem_report.without_folders(traceback.format_exc())
+        reason = trace.strip().splitlines()[-1]
+        result = _apply_failure(f'Fusion could not apply the changes: {reason}')
+
+    if result['errors']:
+        # As an error, so it reaches Fusion's log file whatever the cause was.
+        futil.log(f'{CMD_NAME}: Not applied: {result["errors"]}',
+                  adsk.core.LogLevels.ErrorLogLevel)
+        design = adsk.fusion.Design.cast(app.activeProduct)
+        units = parameter_bridge.get_document_unit(design) if design else 'unknown'
+        result['report'] = problem_report.build_context(pending, units, trace)
+    futil.log(f'{CMD_NAME}: Apply result: {result}')
+
+    # Sent before the refresh so the errors survive even if the refresh fails.
+    palette = ui.palettes.itemById(PALETTE_ID)
+    if palette:
+        palette.sendInfoToHTML('APPLY_RESULT', json.dumps(result))
+    _on_refresh_request()
+    return not result['errors']
+
+
+def _apply_pending(pending: dict) -> dict:
+    """Import the template if there is no fretboard yet, then apply the parameters."""
+    global _owner_document
 
     param_values = pending.get('updates', {}) or {}
     creates = pending.get('creates', []) or []
 
     design = adsk.fusion.Design.cast(app.activeProduct)
     if not design:
-        return
+        return _apply_failure('No Fusion design is active.')
 
-    # Open template on first apply
-    if design.userParameters.count == 0:
+    # Asks whether there is a fretboard, not whether there are any parameters:
+    # a design with parameters of its own still needs the template. It opens in
+    # a new document, so the design it was started from is left as it is.
+    if not parameter_bridge.is_fretboard(design):
         doc_unit = parameter_bridge.get_document_unit(design)
         template_file = 'fretboard_metric.f3d' if parameter_bridge.is_metric_length_unit(doc_unit) else 'fretboard_imperial.f3d'
         template_path = os.path.join(TEMPLATES_DIR, template_file)
 
         if not os.path.isfile(template_path):
-            futil.log(f'{CMD_NAME}: Template not found: {template_path}',
-                      adsk.core.LogLevels.ErrorLogLevel)
-            ui.messageBox(f'Template file not found: {template_file}',
-                         f'{CMD_NAME}', adsk.core.MessageBoxButtonIds.OKButtonId)
-            return
+            return _apply_failure(f'Template file not found: {template_file}')
 
+        # No step count: until it is open, there is no telling if any value differs.
+        work_status.announce('Opening the fretboard template')
         original_doc = design.parentDocument
 
         import_manager = app.importManager
         import_options = import_manager.createFusionArchiveImportOptions(template_path)
-        template_doc = import_manager.importToNewDocument(import_options)
-        template_doc.activate()
-        futil.log(f'{CMD_NAME}: Opened template in new document')
-
+        # Unset while the new document opens. Its activation would otherwise
+        # hide the palette, as if the user had switched to another document.
+        previous_owner = _owner_document
+        _owner_document = None
+        try:
+            template_doc = import_manager.importToNewDocument(import_options)
+            template_doc.activate()
+        except Exception:
+            _owner_document = previous_owner
+            raise
         _owner_document = template_doc
+        futil.log(f'{CMD_NAME}: Opened template in new document')
 
         if original_doc and original_doc != template_doc:
             try:
@@ -1060,16 +1114,18 @@ def _deferred_apply_handler(args: adsk.core.CustomEventArgs):
 
         design = adsk.fusion.Design.cast(app.activeProduct)
         if not design:
-            futil.log(f'{CMD_NAME}: Could not acquire design after open',
-                      adsk.core.LogLevels.ErrorLogLevel)
-            return
+            return _apply_failure('The fretboard template opened, but Fusion did not make it active.')
 
-        parameter_bridge.set_fingerprint(design)
+    # Also marks fretboards that predate the fingerprint, so the palette
+    # recognizes them from here on.
+    parameter_bridge.set_fingerprint(design)
 
-    result = parameter_bridge.apply_parameters(design, param_values, creates=creates)
-    futil.log(f'{CMD_NAME}: Apply result: {result}')
+    mode = pending.get('radiusMode')
+    if mode:
+        # What the palette sent wins: it can hold radii typed after the switch.
+        param_values = {**parameter_bridge.radius_mode_expressions(design, mode), **param_values}
 
-    _on_refresh_request()
+    return parameter_bridge.apply_parameters(design, param_values, creates=creates)
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1144,11 +1200,12 @@ def _on_get_group_states():
     if not design:
         return
 
-    states = parameter_bridge.get_group_states(design)
+    payload = parameter_bridge.build_options_payload(design)
     palette = ui.palettes.itemById(PALETTE_ID)
     if palette:
-        palette.sendInfoToHTML('PUSH_GROUP_STATES', json.dumps({'groups': states}))
-    futil.log(f'{CMD_NAME}: Sent {len(states)} group state(s)')
+        palette.sendInfoToHTML('PUSH_GROUP_STATES', json.dumps(payload))
+    futil.log(f'{CMD_NAME}: Sent {len(payload["groups"])} group state(s) '
+              f'and {len(payload["options"])} option state(s)')
 
 
 def _queue_timeline_op(action: str, data_json: str):
@@ -1173,27 +1230,32 @@ def _deferred_timeline_handler(args: adsk.core.CustomEventArgs):
     op = _pending_timeline_op
     _pending_timeline_op = None
 
-    if op is None or op['action'] != 'APPLY_TIMELINE_CHANGES':
-        return
+    if op is not None and op['action'] == 'APPLY_TIMELINE_CHANGES':
+        work_status.run(lambda: _apply_timeline_changes(op['data'].get('changes', [])))
 
-    changes = op['data'].get('changes', [])
+
+def _apply_timeline_changes(changes: list) -> bool:
+    """Suppress or restore timeline items, and report the result to the palette."""
     futil.log(f'{CMD_NAME}: Applying {len(changes)} timeline change(s)')
 
     design = adsk.fusion.Design.cast(app.activeProduct)
     if not design:
         futil.log(f'{CMD_NAME}: No active design',
                   adsk.core.LogLevels.ErrorLogLevel)
-        return
+        return False
 
     success_count = 0
     failed = []
 
-    for change in changes:
+    for step, change in enumerate(changes, start=1):
         name = change.get('name', '')
         item_type = change.get('type', 'Feature')
         target_suppressed = change.get('suppressed', False)
 
         action_name = f"{'suppress' if target_suppressed else 'unsuppress'} {item_type.lower()} '{name}'"
+        work_status.announce('Rebuilding the fretboard',
+                             f"Turning {'off' if target_suppressed else 'on'} {name}",
+                             step, len(changes))
         try:
             if item_type == 'Group':
                 if target_suppressed:
@@ -1230,6 +1292,8 @@ def _deferred_timeline_handler(args: adsk.core.CustomEventArgs):
     palette = ui.palettes.itemById(PALETTE_ID)
     if palette:
         palette.sendInfoToHTML('TIMELINE_OPERATION_RESULT', json.dumps(result))
+
+    return not failed
 
 
 # ═══════════════════════════════════════════════════════════════════

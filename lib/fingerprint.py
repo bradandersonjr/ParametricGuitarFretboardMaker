@@ -12,6 +12,10 @@ from . import fusionAddInUtils as futil
 FINGERPRINT_PARAM = 'FretboardFingerPrint'
 FINGERPRINT_VALUE = 'FretboardMaker'
 
+# Every fretboard template has these. They identify fretboards that predate the
+# fingerprint, which must be edited in place rather than imported again.
+CORE_PARAMS = ('FretCount', 'ScaleLengthBass', 'ScaleLengthTreb')
+
 
 def get_fingerprint(design: adsk.fusion.Design):
     """Check if design has the FretboardFingerPrint parameter.
@@ -23,6 +27,14 @@ def get_fingerprint(design: adsk.fusion.Design):
     if p is not None:
         return p.expression
     return None
+
+
+def is_fretboard(design: adsk.fusion.Design) -> bool:
+    """Return True if the design already holds a fretboard from this add-in."""
+    if get_fingerprint(design) is not None:
+        return True
+    params = design.userParameters
+    return all(params.itemByName(name) is not None for name in CORE_PARAMS)
 
 
 def set_fingerprint(design: adsk.fusion.Design):

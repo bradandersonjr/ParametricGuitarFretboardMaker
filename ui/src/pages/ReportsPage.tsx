@@ -223,8 +223,6 @@ export function ReportsPage({ payload }: { payload: ModelPayload | null }) {
               <div className="text-xs font-semibold text-muted-foreground mb-0.5">Neck</div>
               <ValRow label="Thickness @ 1st fret" value={report.neckThickness1st} unit={documentUnit} precision={precision} />
               <ValRow label="Thickness @ 12th fret" value={report.neckThickness12th} unit={documentUnit} precision={precision} />
-              <ValRow label="Width @ 1st fret" value={report.neckWidth1st} unit={documentUnit} precision={precision} />
-              <ValRow label="Width @ 12th fret" value={report.neckWidth12th} unit={documentUnit} precision={precision} />
 
               <div className="border-t border-border/50 my-1.5" />
               <div className="text-xs font-semibold text-muted-foreground mb-0.5">Headstock</div>

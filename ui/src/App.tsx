@@ -6,6 +6,7 @@ import { VersionHeader } from "@/components/VersionHeader"
 import { UnitIndicator } from "@/components/UnitIndicator"
 import { BetaDisclaimer } from "@/components/BetaDisclaimer"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
+import { WorkStatus } from "@/components/WorkStatus"
 import { useModelPayload } from "@/hooks/useModelPayload"
 import { onPythonMessage } from "@/lib/fusion-bridge"
 import { useVersionCheck } from "@/hooks/useVersionCheck"
@@ -119,6 +120,7 @@ function App() {
             {activePage === "about" && <AboutPage version={versionInfo.current} />}
           </SidebarInset>
         </div>
+        <WorkStatus />
       </SidebarProvider>
     </ErrorBoundary>
   )

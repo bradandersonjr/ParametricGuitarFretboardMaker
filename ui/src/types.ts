@@ -30,6 +30,12 @@ export interface ParameterGroup {
   parameters: Parameter[]
 }
 
+/** Radii saved in the design from before a mode change, in document units */
+export interface RememberedRadii {
+  compound?: { nut: number; heel: number }
+  straightNut?: number
+}
+
 export interface ModelPayload {
   schemaVersion: string
   templateVersion: string
@@ -41,6 +47,7 @@ export interface ModelPayload {
   fingerprint?: string
   hasFingerprint?: boolean
   documentUnit?: string
+  rememberedRadii?: RememberedRadii
 }
 
 export interface GuitarTemplate {
@@ -72,6 +79,39 @@ export interface PendingParam {
 export interface GroupState {
   name: string
   suppressed: boolean
+}
+
+/** Work Fusion is about to start. The palette freezes until it ends. */
+export interface WorkStarted {
+  id: number
+  title: string
+  detail: string
+  step: number
+  total: number
+}
+
+/** ok is false if anything asked for was not done */
+export interface WorkFinished {
+  ok: boolean
+  seconds: number
+}
+
+/** What an apply did, including anything that went wrong */
+export interface ApplyResult {
+  updated: number
+  created: number
+  errors: string[]
+  /** Present only when there are errors */
+  report?: ReportContext
+}
+
+/** What Python knows about a failed apply, for a problem report */
+export interface ReportContext {
+  fusion: string
+  system: string
+  units: string
+  sent: string[]
+  trace: string
 }
 
 /** Response from timeline operations */

@@ -1,4 +1,4 @@
-import type { ModelPayload } from "@/types"
+import type { ModelPayload, Parameter } from "@/types"
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -41,8 +41,6 @@ export interface GuitarReport {
   bodyThickness: number | null
   neckThickness1st: number | null
   neckThickness12th: number | null
-  neckWidth1st: number | null
-  neckWidth12th: number | null
   headstockLength: number | null
   headstockWidth: number | null
   headstockThickness: number | null
@@ -56,26 +54,57 @@ export interface GuitarReport {
 
 // ── Helpers ────────────────────────────────────────────────────────
 
-/** Extract a numeric parameter value from the payload by name.
- * Preferentially uses the expression (which has proper units) over the raw value.
- * The raw value from Fusion is in cm, but expressions preserve user-facing units. */
-export function extractParamValue(payload: ModelPayload, name: string): number | null {
-  for (const group of payload.groups) {
-    for (const param of group.parameters) {
-      if (param.name === name) {
-        // Prefer expression because it has proper units (e.g. "25.5 in")
-        // The raw value is in cm but we want user-facing values
-        const expr = param.expression ?? param.default ?? ""
-        const match = expr.match(/^([\d.]+)/)
-        if (match) return parseFloat(match[1])
+const CM_PER_UNIT: Record<string, number> = { mm: 0.1, cm: 1, m: 100, in: 2.54, ft: 30.48 }
 
-        // Fall back to raw value if no expression available
-        if (param.value != null) return param.value
-        return null
-      }
-    }
+/** Convert a length between units. Unknown units are returned unchanged. */
+function convertLength(value: number, from: string, to: string): number {
+  const fromCm = CM_PER_UNIT[from]
+  const toCm = CM_PER_UNIT[to]
+  if (from === to || fromCm === undefined || toCm === undefined) return value
+  return (value * fromCm) / toCm
+}
+
+function findParam(payload: ModelPayload, name: string): Parameter | undefined {
+  for (const group of payload.groups) {
+    const param = group.parameters.find((p) => p.name === name)
+    if (param) return param
   }
-  return null
+  return payload.extraParams?.find((p) => p.name === name)
+}
+
+/** Extract a numeric parameter value, in document units, from the payload by name.
+ *
+ * An expression can be a number ("25.5 in"), another parameter's name (Single
+ * Scale sets ScaleLengthTreb to "ScaleLengthBass"), or a formula. Numbers and
+ * names are resolved here. Only a formula falls back to the raw value, which
+ * for a live design is always in Fusion's internal centimeters. */
+export function extractParamValue(
+  payload: ModelPayload,
+  name: string,
+  visited: ReadonlySet<string> = new Set(),
+): number | null {
+  const param = findParam(payload, name)
+  if (!param || visited.has(name)) return null
+
+  const documentUnit = payload.documentUnit ?? "in"
+  const isLength = param.unitKind === "length"
+  const expr = (param.expression ?? param.default ?? "").trim()
+
+  const literal = expr.match(/^(-?(?:\d+\.?\d*|\.\d+))\s*([a-z]*)$/i)
+  if (literal) {
+    const value = parseFloat(literal[1])
+    return isLength ? convertLength(value, literal[2] || documentUnit, documentUnit) : value
+  }
+
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(expr)) {
+    const referenced = extractParamValue(payload, expr, new Set([...visited, name]))
+    if (referenced != null) return referenced
+  }
+
+  if (param.value == null) return null
+  return isLength && payload.mode === "live"
+    ? convertLength(param.value, "cm", documentUnit)
+    : param.value
 }
 
 // ── Computations ───────────────────────────────────────────────────
@@ -121,6 +150,11 @@ export function buildGuitarReport(payload: ModelPayload): GuitarReport {
 
   const isMultiScale = Math.abs(scaleBass - scaleTreble) > 0.001
 
+  // NutSpacing is a formula in the template, so it is not sent to the palette.
+  // This is the same formula.
+  const nutSlotSpacing = val("NutSlotSpacing")
+  const nutSpacing = nutSlotSpacing != null ? nutSlotSpacing * (stringCount - 1) : null
+
   // Build string list
   const strings: StringInfo[] = []
   for (let i = 1; i <= stringCount; i++) {
@@ -139,21 +173,19 @@ export function buildGuitarReport(payload: ModelPayload): GuitarReport {
     stringCount,
     strings,
     stringAction: val("StringAction") ?? 0,
-    nutSpacing: val("NutSpacing"),
-    nutSlotSpacing: val("NutSlotSpacing"),
+    nutSpacing,
+    nutSlotSpacing,
     guitarLength: val("GuitarLength"),
     guitarWidth: val("GuitarWidth"),
-    guitarThickness: val("GuitarThickness"),
+    guitarThickness: val("GuitarHeight"),
     bodyLength: val("BodyLength"),
     bodyWidth: val("BodyWidth"),
-    bodyThickness: val("BodyThickness"),
-    neckThickness1st: val("NeckThickness1st"),
-    neckThickness12th: val("NeckThickness12th"),
-    neckWidth1st: val("NeckLocation1st"),
-    neckWidth12th: val("NeckLocation12th"),
+    bodyThickness: val("BodyHeight"),
+    neckThickness1st: val("FretThickness1"),
+    neckThickness12th: val("FretThickness12"),
     headstockLength: val("HeadstockLength"),
     headstockWidth: val("HeadstockWidth"),
-    headstockThickness: val("HeadstockThickness"),
+    headstockThickness: val("HeadstockHeight"),
     neutralFret: val("NeutralFret"),
     scaleDifference: Math.abs(scaleBass - scaleTreble),
     fretboardLengthBass: scaleBass * (1 - 1 / Math.pow(2, fretCount / 12)),

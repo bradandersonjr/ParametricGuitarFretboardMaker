@@ -7,8 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-29
+
+### Added
+
+- **The palette says when Fusion is working.** Fusion freezes while it rebuilds
+  the model, and nothing showed that a change was still under way. A message
+  now appears before the work starts and says what it is, with a step count
+  when there is more than one step. It closes once the work has ended and
+  Fusion is responding again, then shows how long it took. There is no
+  percentage or moving bar: Fusion does not report progress within a rebuild,
+  and the palette cannot redraw until the rebuild ends. The mouse pointer turns
+  into the busy cursor over the message, which the system draws itself.
+- **Report on GitHub.** The "Some changes were not applied" message has a button
+  that opens a new GitHub issue in the browser, with the errors, versions, units
+  and attempted changes filled in. Nothing is sent until the user submits it.
+  Document and folder names are left out, because reports are public.
+
+### Changed
+
+- Apply sets all changed parameters in one rebuild instead of one rebuild each.
+  In a test with three changes, that took 5 to 7 seconds instead of 18. If
+  Fusion refuses the set, they are applied one at a time, so one bad value does
+  not stop the others.
+- Switching the radius to or from Flat, or importing with Flat selected, is
+  much faster: 3 to 5 seconds for a switch that used to take 20 to 50. Both
+  radii are now set in one step, so Fusion no longer rebuilds the model with
+  one flat end and one curved end along the way.
+
 ### Fixed
 
+- **A newly opened palette showed default values instead of the design's.** The
+  page checked for Fusion once, as it loaded, but Fusion connects slightly
+  later. The page took itself to be in a browser and used placeholder values,
+  always in inches. In a metric document, a changed length was then sent as
+  millimeters and refused with "value 26.0 is below minimum 254 mm". The page
+  now waits for Fusion.
+- **Reports listed the wrong treble-side fret positions in Single Scale.**
+  Single Scale sets `ScaleLengthTreb` to the expression `ScaleLengthBass`,
+  which Reports could not read as a number, so it used the raw value instead.
+  Fusion always gives that in centimeters: a 25.5 in scale was reported as
+  64.77 and treated as multi-scale. Expressions that name another parameter
+  are now followed, and raw values are converted to the document's units.
+- **Blank rows in Reports.** Overall, body, headstock and neck thickness looked
+  for parameters that do not exist, and nut spacing for one the palette is
+  never sent. They now show real values. Neck width at the 1st and 12th fret
+  is removed, because the design has no parameter for either.
+- **Option buttons could show the wrong state.** Markers, Zero Fret, Blind
+  Frets and Heel Curve started from fixed defaults and flipped before Fusion
+  had made the change. They now show what the design contains, so a change that
+  fails leaves the button as it was.
+- **Import did nothing in a design that already had user parameters.** The
+  template was only imported when there were none at all. It is now imported
+  whenever the design has no fretboard, into a new document as before. Older
+  fretboards without a fingerprint are still edited in place, and gain one.
+- **The palette closed itself during an import.** It hides when you switch to
+  another document, and treated the new fretboard's document as a switch.
+- **Apply errors were only written to the log.** They are now listed at the top
+  of the Parameters page.
+- **Unsaved designs shared remembered radius and heel curve values.** They were
+  stored by document name, so every "Untitled" design used the same ones, and
+  saving a design lost them. They are now stored in the design itself.
+- **A design opened in Flat could not be switched back.** Choosing Compound or
+  Straight left 10000 in both radius boxes, which is out of range, so Apply was
+  blocked. The palette now fills in the radii saved in the design, or the
+  defaults if it has none.
+- The palette kept showing the old radii after a mode change that sent no other
+  values, and could carry radii over from one design to the next.
+- Turning Heel Curve back on with nothing remembered set 4 in (102 mm) instead
+  of the default 8 in (203.2 mm).
+- **Open Templates Folder did nothing on a Mac.** It used a call that only
+  exists on Windows.
 - **The palette rendered in Courier New with no network.** JetBrains Mono and
   Space Mono were linked from Google Fonts in `index.html`, and the stacks in
   `tailwind.config.js` ended at the generic `monospace`. Because `sans` is

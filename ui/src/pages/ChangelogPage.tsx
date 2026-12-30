@@ -13,11 +13,37 @@ export function ChangelogPage() {
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-6">
 
+          {/* Version 0.3.3 */}
+          <div>
+            <div className="flex items-baseline gap-2 mb-2">
+              <h2 className="text-sm font-semibold font-heading">v0.3.3</h2>
+              <span className="text-xs text-muted-foreground">Current</span>
+            </div>
+            <p className="text-xs text-muted-foreground mb-2">Shows when Fusion is working, plus fixes for Reports, Options, and importing</p>
+            <ul className="text-xs text-muted-foreground space-y-1 ml-4 list-disc list-inside">
+              <li>A message now shows while Fusion is rebuilding, and closes once it is responding again</li>
+              <li>Changes that could not be applied can be reported on GitHub with one button</li>
+              <li>Applying several changes at once is faster: they now share one rebuild</li>
+              <li>Switching the radius to or from Flat now takes a few seconds instead of up to 50</li>
+              <li>Fixed: a newly opened palette showed default values, in inches, instead of the design's</li>
+              <li>Fixed: Reports listed the wrong treble-side fret positions in Single Scale</li>
+              <li>Fixed: blank thickness and nut spacing rows in Reports</li>
+              <li>Fixed: Markers, Zero Fret, Blind Frets, and Heel Curve buttons now show what the design contains</li>
+              <li>Fixed: importing did nothing in a design that already had user parameters</li>
+              <li>Fixed: the palette closed itself when importing a fretboard</li>
+              <li>Changes that could not be applied are now listed on the Parameters page</li>
+              <li>Fixed: a design opened in Flat could not be switched back to Compound or Straight</li>
+              <li>Fixed: unsaved designs shared remembered radius and heel curve values</li>
+              <li>Fixed: Open Templates Folder did nothing on a Mac</li>
+              <li>Fixed: the palette used the wrong font without a network connection</li>
+            </ul>
+          </div>
+
           {/* Version 0.3.2 */}
           <div>
             <div className="flex items-baseline gap-2 mb-2">
               <h2 className="text-sm font-semibold font-heading">v0.3.2</h2>
-              <span className="text-xs text-muted-foreground">Current</span>
+              <span className="text-xs text-muted-foreground">2026-08-23</span>
             </div>
             <p className="text-xs text-muted-foreground mb-2">Follows Fusion's UI theme</p>
             <ul className="text-xs text-muted-foreground space-y-1 ml-4 list-disc list-inside">

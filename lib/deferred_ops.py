@@ -19,6 +19,7 @@ import adsk.core
 import adsk.fusion
 
 from . import fusionAddInUtils as futil
+from . import work_status
 from .. import config
 
 app = adsk.core.Application.get()
@@ -29,6 +30,7 @@ def make_deferred_op(
     action_name: str,
     handler_fn,
     result_action: str,
+    work_detail: str = '',
     auto_refresh_groups: bool = True,
     palette_id: str = None,
     cmd_name: str = 'Parametric Guitar: Fretboard Maker',
@@ -40,6 +42,7 @@ def make_deferred_op(
         action_name: Human-readable name for logging (e.g., 'zero-fret toggle').
         handler_fn: Callable(design, op_data) -> dict with 'success' and 'message' keys.
         result_action: The palette action name to send results back (e.g., 'ZERO_FRET_RESULT').
+        work_detail: What the palette says is happening while Fusion rebuilds.
         auto_refresh_groups: If True, sends GET_GROUP_STATES after the operation completes.
         palette_id: Palette ID to send results to. Defaults to config.PALETTE_ID.
         cmd_name: Command name for logging.
@@ -67,30 +70,29 @@ def make_deferred_op(
         pending['data'] = data
         app.fireCustomEvent(event_id)
 
+    def apply_op(op):
+        palette = app.userInterface.palettes.itemById(_palette_id)
+        design = adsk.fusion.Design.cast(app.activeProduct)
+        if design:
+            work_status.announce('Rebuilding the fretboard', work_detail)
+            result = handler_fn(design, op)
+        else:
+            # Still reported: the button shows a spinner until a result arrives.
+            result = {'success': False, 'message': 'No Fusion design is active.'}
+        futil.log(f'{cmd_name}: {action_name} result: {result.get("message", "?")}')
+
+        if palette:
+            palette.sendInfoToHTML(result_action, json.dumps(result))
+            if auto_refresh_groups and design:
+                from . import parameter_bridge
+                palette.sendInfoToHTML('PUSH_GROUP_STATES',
+                                       json.dumps(parameter_bridge.build_options_payload(design)))
+        return result.get('success')
+
     def deferred_handler_fn(args):
         op = pending['data']
         pending['data'] = None
-
-        if op is None:
-            return
-
-        design = adsk.fusion.Design.cast(app.activeProduct)
-        if not design:
-            futil.log(f'{cmd_name}: {action_name} — no active design',
-                      adsk.core.LogLevels.ErrorLogLevel)
-            return
-
-        result = handler_fn(design, op)
-        futil.log(f'{cmd_name}: {action_name} result: {result.get("message", "?")}')
-
-        palette = app.userInterface.palettes.itemById(_palette_id)
-        if palette:
-            palette.sendInfoToHTML(result_action, json.dumps(result))
-
-        if auto_refresh_groups:
-            from . import parameter_bridge
-            states = parameter_bridge.get_group_states(design)
-            if palette:
-                palette.sendInfoToHTML('PUSH_GROUP_STATES', json.dumps({'groups': states}))
+        if op is not None:
+            work_status.run(lambda: apply_op(op))
 
     return event_id, pending, queue_fn, deferred_handler_fn

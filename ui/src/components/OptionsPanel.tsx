@@ -7,7 +7,7 @@ import {
     DrawerClose,
 } from "@/components/ui/drawer"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
-import { sendToPython, addMessageHandler } from "@/lib/fusion-bridge"
+import { sendToPython, addMessageHandler, onPythonMessage } from "@/lib/fusion-bridge"
 import type { GroupState } from "@/types"
 import {
     Layers,
@@ -100,7 +100,8 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
     const [applyingGroups, setApplyingGroups] = useState<Set<string>>(new Set())
     const [isOpen, setIsOpen] = useState(false)
 
-    // Action button state
+    // Action button state. The defaults only show until Python reports the
+    // design's real states, or for a button whose state it could not read.
     const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({})
     const [actionIndex, setActionIndex] = useState<Record<string, number>>(
         () => Object.fromEntries(ACTION_BUTTONS.map(a => {
@@ -109,7 +110,6 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
             return [a.id, 0]
         }))
     )
-    const [pendingActionId, setPendingActionId] = useState<string | null>(null)
 
     const handleOpenChange = (open: boolean) => {
         setIsOpen(open)
@@ -141,6 +141,7 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
                         map[g.name] = g.suppressed
                     }
                     setGroupStates(map)
+                    setActionIndex(prev => ({ ...prev, ...(data.options ?? {}) }))
                     setLoading(false)
                 } else if (action === "TIMELINE_OPERATION_RESULT") {
                     if (!data.success) {
@@ -150,10 +151,8 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
                     setApplyingGroups(new Set())
                     setTimeout(() => refreshGroupStates(), 150)
                 } else if (actionResultActions.has(action)) {
-                    if (pendingActionId) {
-                        setActionLoading(prev => ({ ...prev, [pendingActionId]: false }))
-                        setPendingActionId(null)
-                    }
+                    const btn = ACTION_BUTTONS.find(b => b.resultAction === action)
+                    if (btn) setActionLoading(prev => ({ ...prev, [btn.id]: false }))
                     if (!data.success) {
                         setError(data.message || "Action failed")
                         setTimeout(() => setError(null), 4000)
@@ -163,10 +162,16 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
                 console.error("Options message parse error:", e)
             }
         })
-    }, [refreshGroupStates, actionResultActions, pendingActionId])
+    }, [refreshGroupStates, actionResultActions])
 
     useEffect(() => {
         if (isOpen) refreshGroupStates()
+    }, [isOpen, refreshGroupStates])
+
+    // The palette can be shown again for a different design with this still open.
+    useEffect(() => {
+        if (!isOpen) return
+        return onPythonMessage("PALETTE_RESHOWN", refreshGroupStates)
     }, [isOpen, refreshGroupStates])
 
     // ── Handlers ──
@@ -208,12 +213,11 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
 
     const handleActionButton = (btn: typeof ACTION_BUTTONS[number]) => {
         setActionLoading(prev => ({ ...prev, [btn.id]: true }))
-        setPendingActionId(btn.id)
         const currentIndex = actionIndex[btn.id] ?? 0
         const nextIndex = ((actionIndex[btn.id] ?? 0) + 1) % btn.states.length
-        const payload = btn.buildPayload(nextIndex, currentIndex)
-        setActionIndex(prev => ({ ...prev, [btn.id]: nextIndex }))
-        sendToPython(btn.fusionAction, payload)
+        // The label changes when Python reports the new state, not here, so a
+        // change that fails leaves the button showing what the design has.
+        sendToPython(btn.fusionAction, btn.buildPayload(nextIndex, currentIndex))
     }
 
     // ── Helpers ──

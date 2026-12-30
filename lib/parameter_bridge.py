@@ -21,6 +21,7 @@ import adsk.fusion
 
 from . import fusionAddInUtils as futil
 from . import timeline_manager
+from . import work_status
 
 # ── Re-exports from sub-modules (backward compatibility for entry.py) ─
 from .units import (                                    # noqa: F401
@@ -29,15 +30,15 @@ from .units import (                                    # noqa: F401
 )
 from .schema import load_schema                         # noqa: F401
 from .fingerprint import (                              # noqa: F401
-    FINGERPRINT_PARAM, get_fingerprint, set_fingerprint,
+    FINGERPRINT_PARAM, get_fingerprint, is_fretboard, set_fingerprint,
 )
 from .validation import (                               # noqa: F401
     extract_unit_from_expression as _extract_unit_from_expression,
 )
 from .feature_toggles import (                          # noqa: F401
     toggle_zero_fret, toggle_blind_frets, toggle_heel_curve,
-    set_radius_mode, remap_hole_to_selection_set,
-    get_doc_cache_key as _get_doc_cache_key,
+    radius_mode_expressions, remap_hole_to_selection_set, get_option_states,
+    set_together, get_remembered_radii,
 )
 
 # Internal imports used by this module
@@ -384,6 +385,7 @@ def build_ui_payload(design: adsk.fusion.Design):
         'fingerprint': fingerprint,
         'hasFingerprint': has_fingerprint,
         'documentUnit': doc_unit,
+        'rememberedRadii': get_remembered_radii(design),
     }
 
     futil.log(
@@ -417,6 +419,45 @@ def get_current_editable_values(design: adsk.fusion.Design):
 # Apply parameters in batch
 # ═══════════════════════════════════════════════════════════════════
 
+def _set_changes(design, changes: dict, errors: list) -> int:
+    """Set parameters in a single rebuild, and return how many were set."""
+    count = len(changes)
+    work_status.announce('Rebuilding the fretboard',
+                         f'Applying {count} change{"" if count == 1 else "s"}')
+    try:
+        set_together(design, changes)
+        futil.log(f'Parameter Bridge: Set {changes}')
+        return count
+    except Exception as e:
+        reason = e
+
+    # Fusion refuses all of them if one is bad, without saying which. Going one
+    # by one finds it and still applies the rest. The two radii stay together,
+    # because a flat end with a curved end is very slow to rebuild.
+    radii = {name: changes[name] for name in ('NutRadius', 'HeelRadius') if name in changes}
+    parts = [{name: expr} for name, expr in changes.items() if name not in radii]
+    if radii:
+        parts.append(radii)
+
+    updated = 0
+    for index, part in enumerate(parts, start=1):
+        summary = ', '.join(f'{name} = {expr}' for name, expr in part.items())
+        try:
+            # With one part, the attempt above was already this one.
+            if len(parts) == 1:
+                raise reason
+            work_status.announce('Applying changes one at a time', ', '.join(part),
+                                 index, len(parts))
+            set_together(design, part)
+            updated += len(part)
+            futil.log(f'Parameter Bridge: Set {summary}')
+        except Exception as e:
+            errors.append(f'Failed to set {summary}: {e}')
+            futil.log(f'Parameter Bridge: {errors[-1]}',
+                      adsk.core.LogLevels.ErrorLogLevel)
+    return updated
+
+
 def apply_parameters(design: adsk.fusion.Design, param_values: dict, creates: list = None):
     """Apply a dict of parameter expressions to the design, and optionally create new ones."""
     allowed_names = _get_editable_names()
@@ -434,6 +475,7 @@ def apply_parameters(design: adsk.fusion.Design, param_values: dict, creates: li
     errors = []
     protected = 0
     out_of_range = 0
+    changes = {}
 
     for name, new_expr in param_values.items():
         new_expr = new_expr.strip()
@@ -465,15 +507,10 @@ def apply_parameters(design: adsk.fusion.Design, param_values: dict, creates: li
         if new_expr == param.expression:
             continue
 
-        try:
-            param.expression = new_expr
-            updated += 1
-            futil.log(f'Parameter Bridge: Set {name} = {new_expr}')
-        except Exception as e:
-            err_msg = f'Failed to set {name} = "{new_expr}": {e}'
-            errors.append(err_msg)
-            futil.log(f'Parameter Bridge: {err_msg}',
-                      adsk.core.LogLevels.ErrorLogLevel)
+        changes[name] = new_expr
+
+    if changes:
+        updated = _set_changes(design, changes, errors)
 
     created = 0
     if creates:
@@ -530,6 +567,14 @@ def get_group_states(design: adsk.fusion.Design) -> list:
         if (item['type'] == 'Group' and _matches_drawer_group(item['name']))
         or (item['type'] == 'Feature' and _matches_drawer_feature(item['name']))
     ]
+
+
+def build_options_payload(design: adsk.fusion.Design) -> dict:
+    """Build the PUSH_GROUP_STATES payload the Options panel draws itself from."""
+    return {
+        'groups': get_group_states(design),
+        'options': get_option_states(design),
+    }
 
 
 def suppress_timeline_item(design: adsk.fusion.Design, name: str) -> dict:

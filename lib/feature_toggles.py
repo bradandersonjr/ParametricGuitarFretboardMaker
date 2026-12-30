@@ -11,7 +11,61 @@ import adsk.fusion
 from . import fusionAddInUtils as futil
 from . import timeline_manager
 from . import radius_cache
-from .units import is_metric_length_unit
+from .schema import load_schema
+from .units import get_document_unit, is_metric_length_unit
+
+# "Flat" is a radius too large to see: 10000 in, or 254000 mm. In centimeters.
+FLAT_RADIUS_CM = 25400
+
+MARKER_HOLE_NAME = 'Markers Top - Circles'
+
+# The sketch the top marker holes sit on shows which style is in use. Order
+# matches the button's states in OptionsPanel.tsx.
+MARKER_SKETCHES = ('Markers Top - Circle', 'Markers Top - Offset')
+
+
+# ═══════════════════════════════════════════════════════════════════
+# Option states
+# ═══════════════════════════════════════════════════════════════════
+
+def _find_marker_style(design):
+    """Return the index of the marker style in use, or None if it cannot be read."""
+    for component in design.allComponents:
+        hole = component.features.holeFeatures.itemByName(MARKER_HOLE_NAME)
+        if not hole:
+            continue
+        position = adsk.fusion.SketchPointsHolePositionDefinition.cast(
+            hole.holePositionDefinition)
+        if position and position.sketchPoints.count:
+            sketch_name = position.sketchPoints.item(0).parentSketch.name
+            if sketch_name in MARKER_SKETCHES:
+                return MARKER_SKETCHES.index(sketch_name)
+    return None
+
+
+def get_option_states(design: adsk.fusion.Design) -> dict:
+    """Return the state index of each Options-panel button, keyed by button id."""
+    # Read from the parameters each toggle writes. Zero Fret does not use the
+    # slot cut's suppression because the Fret Slot Cuts toggle suppresses it too.
+    params = design.userParameters
+    states = {}
+    for button_id, param_name, is_on in (
+        ('zeroFret', 'ZeroFretAdjust', lambda value: value > 0),
+        ('blindFrets', 'BlindFret', lambda value: value > 0),
+        ('heelCurve', 'HeelCurveRadius', lambda value: value < FLAT_RADIUS_CM - 1),
+    ):
+        param = params.itemByName(param_name)
+        if param:
+            states[button_id] = int(is_on(param.value))
+
+    # A state that cannot be read is left out, and the button keeps its default.
+    try:
+        marker_style = _find_marker_style(design)
+        if marker_style is not None:
+            states['markerStyle'] = marker_style
+    except Exception:
+        futil.log('get_option_states: could not read the marker style', force_console=True)
+    return states
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -288,143 +342,107 @@ def toggle_blind_frets(design: adsk.fusion.Design, enabled: bool) -> dict:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Document cache key (shared by radius mode and heel curve)
-# ═══════════════════════════════════════════════════════════════════
-
-def get_doc_cache_key(design: adsk.fusion.Design) -> str:
-    """Build a stable key for radius cache lookups.
-
-    Tries multiple strategies in order:
-    1. datafile.id (most stable for cloud-based designs)
-    2. document.fullPathName (for local files)
-    3. document.name (fallback for unsaved docs)
-    """
-    try:
-        doc = design.parentDocument
-        if not doc:
-            return ''
-
-        data_file = getattr(doc, 'dataFile', None)
-        data_file_id = getattr(data_file, 'id', '') if data_file else ''
-        if data_file_id:
-            return f'datafile:{data_file_id}'
-
-        full_path = getattr(doc, 'fullPathName', '') or ''
-        if full_path:
-            return f'path:{full_path.lower()}'
-
-        name = getattr(doc, 'name', '') or ''
-        if name:
-            return f'unsaved:{name}'
-    except Exception:
-        pass
-    return ''
-
-
-# ═══════════════════════════════════════════════════════════════════
 # Radius mode
 # ═══════════════════════════════════════════════════════════════════
 
-def set_radius_mode(design: adsk.fusion.Design, mode_data: dict) -> dict:
-    """Set the fretboard radius mode.
+def set_together(design: adsk.fusion.Design, expressions: dict) -> None:
+    """Set several user parameters in one step, so Fusion rebuilds the model once."""
+    # Needed for the two radii. One at a time, Fusion first rebuilds with one
+    # flat end and one curved end, which is so slow to compute that switching
+    # to or from flat took 20 to 50 seconds instead of 3 to 5.
+    params = [design.userParameters.itemByName(name) for name in expressions]
+    values = [adsk.core.ValueInput.createByString(expr) for expr in expressions.values()]
+    if not design.modifyParameters(params, values):
+        raise RuntimeError('Fusion did not accept the values')
+
+
+def get_remembered_radii(design: adsk.fusion.Design) -> dict:
+    """Return the radii each mode would restore, as numbers in document units."""
+    # The palette fills these in when a design that was saved flat is switched
+    # back. It cannot do that from the design, which only holds the flat value.
+    unit = get_document_unit(design)
+
+    def to_number(expression):
+        units = design.unitsManager
+        return round(units.convert(units.evaluateExpression(expression, unit), 'cm', unit), 6)
+
+    remembered = {}
+    try:
+        compound = radius_cache.get_cached_radii(design)
+        if compound:
+            remembered['compound'] = {
+                'nut': to_number(compound['nutRadius']),
+                'heel': to_number(compound['heelRadius']),
+            }
+        straight_nut = radius_cache.get_cached_straight_nut(design)
+        if straight_nut:
+            remembered['straightNut'] = to_number(straight_nut)
+    except Exception:
+        # An expression can name a parameter that has since been deleted. The
+        # palette falls back to the default radii for anything left out.
+        futil.log('get_remembered_radii: a remembered radius could not be read', force_console=True)
+    return remembered
+
+
+def radius_mode_expressions(design: adsk.fusion.Design, mode: str) -> dict:
+    """Return the radius expressions for a mode, remembering the current ones.
 
     Modes:
     - 'straight': HeelRadius = NutRadius (parameter reference)
-    - 'compound': HeelRadius has independent value (default behavior)
-    - 'flat': Both NutRadius and HeelRadius = 10000 in
+    - 'compound': HeelRadius has an independent value (default behavior)
+    - 'flat': both radii are 10000 in / 254000 mm
+
+    Only returned, not set, so they go into the same rebuild as other changes.
     """
-    def _detect_current_mode(nut_expr: str, heel_expr: str) -> str:
-        nut_clean = (nut_expr or '').strip().lower()
-        heel_clean = (heel_expr or '').strip().lower()
-        if heel_clean == 'nutradius':
-            return 'straight'
-        if nut_clean == heel_clean and ('10000 in' in nut_clean or '254000 mm' in nut_clean):
-            return 'flat'
-        return 'compound'
+    params = design.userParameters
+    nut_expr = params.itemByName('NutRadius').expression.strip()
+    heel_expr = params.itemByName('HeelRadius').expression.strip()
 
-    try:
-        mode = mode_data.get('mode', 'compound')
-        futil.log(f'set_radius_mode: Setting radius mode to {mode}', force_console=True)
+    if heel_expr.lower() == 'nutradius':
+        current_mode = 'straight'
+    elif nut_expr == heel_expr and nut_expr in ('10000 in', '254000 mm'):
+        current_mode = 'flat'
+    else:
+        current_mode = 'compound'
 
-        params = design.userParameters
-        nut_radius = params.itemByName('NutRadius')
-        heel_radius = params.itemByName('HeelRadius')
+    if mode != 'compound' and current_mode == 'compound':
+        radius_cache.set_cached_radii(design, nut_expr, heel_expr)
+    if mode == 'flat' and current_mode == 'straight':
+        radius_cache.set_cached_straight_nut(design, nut_expr)
+    futil.log(f'radius mode: {current_mode} to {mode}', force_console=True)
 
-        if not nut_radius:
-            return {'success': False, 'message': 'NutRadius parameter not found'}
-        if not heel_radius:
-            return {'success': False, 'message': 'HeelRadius parameter not found'}
+    if mode == 'flat':
+        is_metric = is_metric_length_unit(get_document_unit(design))
+        flat_expr = '254000 mm' if is_metric else '10000 in'
+        return {'NutRadius': flat_expr, 'HeelRadius': flat_expr}
 
-        doc_cache_key = get_doc_cache_key(design)
-        current_nut_expr = nut_radius.expression
-        current_heel_expr = heel_radius.expression
-        current_mode = _detect_current_mode(current_nut_expr, current_heel_expr)
+    if mode == 'straight':
+        if current_mode == 'flat':
+            nut_expr = radius_cache.get_cached_straight_nut(design) or nut_expr
+        return {'NutRadius': nut_expr, 'HeelRadius': 'NutRadius'}
 
-        # Persist compound expressions before switching into a derived mode.
-        if mode in ('flat', 'straight') and current_mode == 'compound' and doc_cache_key:
-            radius_cache.set_cached_radii(doc_cache_key, current_nut_expr, current_heel_expr)
-            futil.log(f'set_radius_mode: cached compound radii for key "{doc_cache_key}"', force_console=True)
+    if mode == 'compound':
+        cached = radius_cache.get_cached_radii(design)
+        if cached:
+            return {'NutRadius': cached['nutRadius'], 'HeelRadius': cached['heelRadius']}
+        # Nothing to restore: give the heel its own copy of the nut's value.
+        return {'HeelRadius': nut_expr} if current_mode == 'straight' else {}
 
-        # Persist straight NutRadius before switching to flat.
-        if mode == 'flat' and current_mode == 'straight' and doc_cache_key:
-            radius_cache.set_cached_straight_nut(doc_cache_key, current_nut_expr)
-            futil.log(f'set_radius_mode: cached straight nut radius for key "{doc_cache_key}"', force_console=True)
-
-        doc_unit = design.fusionUnitsManager.defaultLengthUnits
-
-        if mode == 'flat':
-            flat_expr = '254000 mm' if is_metric_length_unit(doc_unit) else '10000 in'
-            nut_radius.expression = flat_expr
-            heel_radius.expression = flat_expr
-            futil.log(f'set_radius_mode: Set both radii to {flat_expr} (flat mode)', force_console=True)
-            message = 'Fretboard radius set to Flat'
-
-        elif mode == 'straight':
-            if current_mode == 'flat' and doc_cache_key:
-                cached_straight_nut = radius_cache.get_cached_straight_nut(doc_cache_key)
-                if cached_straight_nut:
-                    nut_radius.expression = cached_straight_nut
-                    futil.log(f'set_radius_mode: restored straight nut radius for key "{doc_cache_key}"', force_console=True)
-            heel_radius.expression = 'NutRadius'
-            futil.log('set_radius_mode: Set HeelRadius = NutRadius (straight mode)', force_console=True)
-            message = 'Fretboard radius set to Straight'
-
-        elif mode == 'compound':
-            restored = False
-            if doc_cache_key:
-                cached = radius_cache.get_cached_radii(doc_cache_key)
-                if cached:
-                    cached_nut = cached.get('nutRadius')
-                    cached_heel = cached.get('heelRadius')
-                    if cached_nut and cached_heel:
-                        nut_radius.expression = cached_nut
-                        heel_radius.expression = cached_heel
-                        restored = True
-                        futil.log(f'set_radius_mode: restored cached compound radii for key "{doc_cache_key}"', force_console=True)
-
-            if not restored:
-                current_expr = heel_radius.expression
-                if current_expr.strip() == 'NutRadius':
-                    resolved_value = nut_radius.value
-                    heel_radius.value = resolved_value
-                    futil.log(f'set_radius_mode: Converted HeelRadius from reference to independent value {heel_radius.expression}', force_console=True)
-                else:
-                    futil.log('set_radius_mode: HeelRadius already independent (compound mode)', force_console=True)
-            message = 'Fretboard radius set to Compound'
-
-        else:
-            return {'success': False, 'message': f'Unknown radius mode: {mode}'}
-
-        return {'success': True, 'message': message}
-
-    except Exception as e:
-        futil.log(f'set_radius_mode: error: {e}', force_console=True)
-        return {'success': False, 'message': str(e)}
+    raise ValueError(f'Unknown radius mode: {mode}')
 
 
 # ═══════════════════════════════════════════════════════════════════
 # Heel Curve toggle
 # ═══════════════════════════════════════════════════════════════════
+
+def _schema_default(name: str, is_metric: bool) -> str:
+    """Return a length parameter's schema default as an expression with units."""
+    for group in load_schema()['groups']:
+        for param in group['parameters']:
+            if param['name'] == name:
+                return f"{param['defaultMetric']} mm" if is_metric else f"{param['default']} in"
+    raise KeyError(name)
+
 
 def toggle_heel_curve(design: adsk.fusion.Design, enabled: bool) -> dict:
     """Toggle the Heel Curve between user value and flat (10000 in / 254000 mm).
@@ -437,30 +455,26 @@ def toggle_heel_curve(design: adsk.fusion.Design, enabled: bool) -> dict:
         if not heel_curve:
             return {'success': False, 'message': 'HeelCurveRadius parameter not found'}
 
-        doc_unit = design.fusionUnitsManager.defaultLengthUnits
-        doc_cache_key = get_doc_cache_key(design)
+        is_metric = is_metric_length_unit(get_document_unit(design))
         current_expr = heel_curve.expression
-        flat_expr = '10000 in' if doc_unit == 'in' else '254000 mm'
+        flat_expr = '254000 mm' if is_metric else '10000 in'
 
         if enabled:
-            restored = False
-            if doc_cache_key:
-                cached_value = radius_cache.get_cached_heel_curve(doc_cache_key)
-                if cached_value:
-                    heel_curve.expression = cached_value
-                    restored = True
-                    futil.log(f'toggle_heel_curve: restored cached value "{cached_value}"', force_console=True)
-
-            if not restored:
-                default_expr = '4 in' if doc_unit == 'in' else '102 mm'
+            cached_value = radius_cache.get_cached_heel_curve(design)
+            if cached_value:
+                heel_curve.expression = cached_value
+                futil.log(f'toggle_heel_curve: restored "{cached_value}"', force_console=True)
+            else:
+                default_expr = _schema_default('HeelCurveRadius', is_metric)
                 heel_curve.expression = default_expr
-                futil.log(f'toggle_heel_curve: no cache, using schema default "{default_expr}"', force_console=True)
+                futil.log(f'toggle_heel_curve: nothing remembered, using schema default "{default_expr}"', force_console=True)
 
             message = 'Heel Curve enabled'
         else:
-            if doc_cache_key and current_expr != flat_expr:
-                radius_cache.set_cached_heel_curve(doc_cache_key, current_expr)
-                futil.log(f'toggle_heel_curve: cached current value "{current_expr}"', force_console=True)
+            # Tested by size, not text, so turning it off twice cannot remember flat.
+            if heel_curve.value < FLAT_RADIUS_CM - 1:
+                radius_cache.set_cached_heel_curve(design, current_expr)
+                futil.log(f'toggle_heel_curve: remembered "{current_expr}"', force_console=True)
 
             heel_curve.expression = flat_expr
             futil.log(f'toggle_heel_curve: set to flat "{flat_expr}"', force_console=True)

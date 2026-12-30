@@ -7,7 +7,7 @@ interface VersionInfo {
   error: string | null
 }
 
-const GITHUB_REPO = "bradandersonjr/ParametricGuitarFretboardMaker"
+export const GITHUB_REPO = "bradandersonjr/ParametricGuitarFretboardMaker"
 const VERSION_CHECK_TIMEOUT = 5000 // 5 seconds
 
 export function useVersionCheck(currentVersion: string): VersionInfo {

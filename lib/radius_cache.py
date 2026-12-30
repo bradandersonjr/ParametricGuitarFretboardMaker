@@ -1,176 +1,102 @@
 """
-Radius mode cache — stores radius expressions per document so they can be
-restored when switching between Compound/Straight/Flat modes.
+Remembered values — radius and heel curve expressions to restore when a mode
+is switched back on.
 
-Cache file: radius_cache.json in add-in root, keyed by document path.
+Stored as an attribute on the design itself. They used to live in
+radius_cache.json keyed by document, but an unsaved document only has a name to
+key on, so every "Untitled" design shared one entry and restored another
+fretboard's values, and saving a design lost its entry. An attribute belongs to
+one design and is saved with it.
+
+radius_cache.json is still read, never written, for designs saved before this.
 """
 
 import json
 import os
-from typing import Optional, Dict
+import traceback
+from typing import Dict, Optional
 from .. import config
 from . import fusionAddInUtils as futil
 
-# Path to cache file in add-in root
-CACHE_FILE = os.path.join(config.ADDIN_ROOT, 'radius_cache.json')
+ATTRIBUTE_GROUP = 'ParametricGuitarFretboardMaker'
+ATTRIBUTE_NAME = 'rememberedValues'
+
+LEGACY_CACHE_FILE = os.path.join(config.ADDIN_ROOT, 'radius_cache.json')
 
 
-def _load_cache() -> Dict[str, Dict[str, str]]:
-    """Load the entire cache file.
-
-    Returns:
-        Dict mapping document paths to { 'nutRadius': expr, 'heelRadius': expr }
-    """
-    if not os.path.exists(CACHE_FILE):
-        return {}
-
+def _load_legacy_entry(design) -> Dict[str, str]:
+    """Read a saved design's entry from the old cache file."""
+    # Only the cloud ID identifies a single design. The old "unsaved:<name>"
+    # entries may belong to a different fretboard, so they are ignored.
     try:
-        with open(CACHE_FILE, 'r', encoding='utf-8') as f:
-            cache = json.load(f)
-            if isinstance(cache, dict):
-                return cache
-            else:
-                futil.log('Radius cache file has invalid format', force_console=True)
-                return {}
-    except json.JSONDecodeError as e:
-        futil.log(f'Failed to parse radius cache: {e}', force_console=True)
-        return {}
-    except Exception as e:
-        futil.log(f'Error reading radius cache: {e}', force_console=True)
+        data_file = design.parentDocument.dataFile
+        if not data_file or not os.path.exists(LEGACY_CACHE_FILE):
+            return {}
+        with open(LEGACY_CACHE_FILE, 'r', encoding='utf-8') as f:
+            entry = json.load(f).get(f'datafile:{data_file.id}')
+        return entry if isinstance(entry, dict) else {}
+    except Exception:
+        # Losing an old remembered value only means falling back to a default.
         return {}
 
 
-def _save_cache(cache: Dict[str, Dict[str, str]]) -> None:
-    """Save the entire cache file.
-
-    Args:
-        cache: Dict mapping document paths to radius values
-    """
+def _load_entry(design) -> Dict[str, str]:
+    """Return the values remembered for this design."""
+    attribute = design.attributes.itemByName(ATTRIBUTE_GROUP, ATTRIBUTE_NAME)
+    if not attribute:
+        return _load_legacy_entry(design)
     try:
-        os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
-
-        with open(CACHE_FILE, 'w', encoding='utf-8') as f:
-            json.dump(cache, f, indent=2)
-
-        futil.log(f'Saved radius cache to {CACHE_FILE}', force_console=True)
-    except Exception as e:
-        futil.log(f'Failed to save radius cache: {e}', force_console=True)
-        # Non-fatal — cache is a convenience feature
+        entry = json.loads(attribute.value)
+        return entry if isinstance(entry, dict) else {}
+    except ValueError:
+        futil.log('Remembered values are unreadable, ignoring them', force_console=True)
+        return {}
 
 
-def get_cached_radii(doc_path: str) -> Optional[Dict[str, str]]:
-    """Get cached radius values for a specific document.
-
-    Args:
-        doc_path: Full file path of the design document
-
-    Returns:
-        Dict with 'nutRadius' and 'heelRadius' keys, or None if not cached
-    """
-    if not doc_path:
-        return None
-
-    cache = _load_cache()
-    return cache.get(doc_path)
+def _remember(design, **values: str) -> None:
+    """Add values to the ones remembered for this design."""
+    try:
+        entry = _load_entry(design)
+        entry.update(values)
+        design.attributes.add(ATTRIBUTE_GROUP, ATTRIBUTE_NAME, json.dumps(entry))
+    except Exception:
+        # Non-fatal: the mode still changes, it just cannot be restored later.
+        futil.log(f'Could not remember {sorted(values)}:\n{traceback.format_exc()}',
+                  force_console=True)
 
 
-def set_cached_radii(doc_path: str, nut_expr: str, heel_expr: str) -> None:
-    """Cache radius values for a specific document.
-
-    Args:
-        doc_path: Full file path of the design document
-        nut_expr: NutRadius expression to cache
-        heel_expr: HeelRadius expression to cache
-    """
-    if not doc_path:
-        futil.log('set_cached_radii: Cannot cache — no document path', force_console=True)
-        return
-
-    cache = _load_cache()
-    entry = cache.get(doc_path, {})
-    if not isinstance(entry, dict):
-        entry = {}
-    entry['nutRadius'] = nut_expr
-    entry['heelRadius'] = heel_expr
-    cache[doc_path] = entry
-    _save_cache(cache)
-    futil.log(
-        f'Cached radii for {os.path.basename(doc_path)}: nut="{nut_expr}", heel="{heel_expr}"',
-        force_console=True
-    )
+def _recall(design, key: str) -> Optional[str]:
+    value = _load_entry(design).get(key)
+    return value if isinstance(value, str) and value else None
 
 
-def get_cached_straight_nut(doc_path: str) -> Optional[str]:
-    """Get cached NutRadius expression used for straight mode restoration."""
-    if not doc_path:
-        return None
-
-    cache = _load_cache()
-    entry = cache.get(doc_path)
-    if not isinstance(entry, dict):
-        return None
-    straight_nut = entry.get('straightNutRadius')
-    return straight_nut if isinstance(straight_nut, str) and straight_nut else None
+def get_cached_radii(design) -> Optional[Dict[str, str]]:
+    """Return the compound 'nutRadius' and 'heelRadius', or None if not remembered."""
+    nut = _recall(design, 'nutRadius')
+    heel = _recall(design, 'heelRadius')
+    return {'nutRadius': nut, 'heelRadius': heel} if nut and heel else None
 
 
-def set_cached_straight_nut(doc_path: str, nut_expr: str) -> None:
-    """Cache NutRadius expression for straight mode restoration."""
-    if not doc_path:
-        futil.log('set_cached_straight_nut: Cannot cache — no document path', force_console=True)
-        return
-
-    cache = _load_cache()
-    entry = cache.get(doc_path, {})
-    if not isinstance(entry, dict):
-        entry = {}
-    entry['straightNutRadius'] = nut_expr
-    cache[doc_path] = entry
-    _save_cache(cache)
-    futil.log(
-        f'Cached straight nut radius for {os.path.basename(doc_path)}: nut="{nut_expr}"',
-        force_console=True
-    )
+def set_cached_radii(design, nut_expr: str, heel_expr: str) -> None:
+    """Remember the compound radius expressions."""
+    _remember(design, nutRadius=nut_expr, heelRadius=heel_expr)
 
 
-def get_cached_heel_curve(doc_path: str) -> Optional[str]:
-    """Retrieve cached HeelCurveRadius expression for a document.
-
-    Args:
-        doc_path: Full file path of the design document
-
-    Returns:
-        str: The cached expression, or None if not found.
-    """
-    if not doc_path:
-        return None
-
-    cache = _load_cache()
-    entry = cache.get(doc_path)
-    if not isinstance(entry, dict):
-        return None
-    heel_curve = entry.get('heelCurve')
-    return heel_curve if isinstance(heel_curve, str) and heel_curve else None
+def get_cached_straight_nut(design) -> Optional[str]:
+    """Return the NutRadius expression to restore in straight mode, or None."""
+    return _recall(design, 'straightNutRadius')
 
 
-def set_cached_heel_curve(doc_path: str, expression: str) -> None:
-    """Store HeelCurveRadius expression for a document.
+def set_cached_straight_nut(design, nut_expr: str) -> None:
+    """Remember the NutRadius expression used in straight mode."""
+    _remember(design, straightNutRadius=nut_expr)
 
-    Args:
-        doc_path: Full file path of the design document
-        expression: The parameter expression to cache.
-    """
-    if not doc_path:
-        futil.log('set_cached_heel_curve: Cannot cache — no document path', force_console=True)
-        return
 
-    cache = _load_cache()
-    entry = cache.get(doc_path, {})
-    if not isinstance(entry, dict):
-        entry = {}
-    entry['heelCurve'] = expression
-    cache[doc_path] = entry
-    _save_cache(cache)
-    futil.log(
-        f'Cached heel curve for {os.path.basename(doc_path)}: "{expression}"',
-        force_console=True
-    )
+def get_cached_heel_curve(design) -> Optional[str]:
+    """Return the HeelCurveRadius expression to restore, or None."""
+    return _recall(design, 'heelCurve')
+
+
+def set_cached_heel_curve(design, expression: str) -> None:
+    """Remember the HeelCurveRadius expression."""
+    _remember(design, heelCurve=expression)

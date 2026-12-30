@@ -21,8 +21,11 @@ declare global {
   }
 }
 
-export type IncomingAction = "PUSH_MODEL_STATE" | "PUSH_TEMPLATES" | "COMPUTING" | "response" | "PUSH_GROUP_STATES" | "TIMELINE_OPERATION_RESULT" | "HOLE_POSITION_RESULT" | "ZERO_FRET_RESULT" | "BLIND_FRETS_RESULT" | "RADIUS_MODE_RESULT" | "HEEL_CURVE_RESULT" | "PREFERENCES_LOADED" | "PREFERENCES_SAVED" | "PALETTE_RESHOWN" | "PUSH_THEME"
-export type OutgoingAction = "ready" | "GET_MODEL_STATE" | "APPLY_PARAMS" | "cancel" | "OPEN_URL" | "GET_TEMPLATES" | "LOAD_TEMPLATE" | "IMPORT_SHARE" | "IMPORT_CSV" | "SAVE_TEMPLATE" | "DELETE_TEMPLATE" | "OPEN_TEMPLATES_FOLDER" | "GET_GROUP_STATES" | "APPLY_TIMELINE_CHANGES" | "SET_PARAM_CATEGORY" | "EDIT_PARAM" | "DELETE_PARAM" | "REMAP_HOLE_TO_SELECTION_SET" | "TOGGLE_ZERO_FRET" | "TOGGLE_BLIND_FRETS" | "SET_RADIUS_MODE" | "TOGGLE_HEEL_CURVE" | "GET_PREFERENCES" | "SAVE_PREFERENCES"
+export type IncomingAction = "PUSH_MODEL_STATE" | "PUSH_TEMPLATES" | "response" | "PUSH_GROUP_STATES" | "TIMELINE_OPERATION_RESULT" | "HOLE_POSITION_RESULT" | "ZERO_FRET_RESULT" | "BLIND_FRETS_RESULT" | "HEEL_CURVE_RESULT" | "PREFERENCES_LOADED" | "PREFERENCES_SAVED" | "PALETTE_RESHOWN" | "PUSH_THEME" | "APPLY_RESULT" | "WORK_STARTED" | "WORK_CHECK" | "WORK_FINISHED"
+export type OutgoingAction = "ready" | "GET_MODEL_STATE" | "APPLY_PARAMS" | "cancel" | "OPEN_URL" | "GET_TEMPLATES" | "LOAD_TEMPLATE" | "IMPORT_SHARE" | "IMPORT_CSV" | "SAVE_TEMPLATE" | "DELETE_TEMPLATE" | "OPEN_TEMPLATES_FOLDER" | "GET_GROUP_STATES" | "APPLY_TIMELINE_CHANGES" | "SET_PARAM_CATEGORY" | "EDIT_PARAM" | "DELETE_PARAM" | "REMAP_HOLE_TO_SELECTION_SET" | "TOGGLE_ZERO_FRET" | "TOGGLE_BLIND_FRETS" | "TOGGLE_HEEL_CURVE" | "GET_PREFERENCES" | "SAVE_PREFERENCES" | "WORK_SHOWN" | "WORK_CHECKED"
+
+/** Longer than Fusion has been seen to take, for a dev server opened in Fusion. */
+const DEV_PAYLOAD_DELAY_MS = 3000
 
 type MessageHandler = (action: string, dataJson: string) => void
 
@@ -216,21 +219,28 @@ function buildDevTemplatePayload() {
 
 /**
  * Signal to Python that the UI is ready to receive data.
- * In dev mode, synthesizes a mock payload from the schema file.
+ * On a dev server outside Fusion, uses a mock payload from the schema file.
+ *
+ * Fusion adds window.adsk some time after the page has loaded, so its absence
+ * at first does not mean this is a browser. Taking it to mean that filled the
+ * palette with default values, in inches, whatever the design contained.
  */
 export function signalReady() {
-  if (_isFusion()) {
-    sendToPython("ready")
-    // Also send GET_MODEL_STATE after a short delay as a fallback.
-    // On a right-click WebView reload the "ready" signal can be lost
-    // (Fusion's incomingFromHTML handler isn't always wired in time),
-    // but subsequent messages go through fine.
-    setTimeout(() => sendToPython("GET_MODEL_STATE"), 300)
-  } else {
-    setTimeout(() => {
+  const started = Date.now()
+  const timer = setInterval(() => {
+    if (_isFusion()) {
+      clearInterval(timer)
+      sendToPython("ready")
+      // Also send GET_MODEL_STATE after a short delay as a fallback.
+      // On a right-click WebView reload the "ready" signal can be lost
+      // (Fusion's incomingFromHTML handler isn't always wired in time),
+      // but subsequent messages go through fine.
+      setTimeout(() => sendToPython("GET_MODEL_STATE"), 300)
+    } else if (_isDev() && Date.now() - started > DEV_PAYLOAD_DELAY_MS) {
+      clearInterval(timer)
       if (handler) {
         handler("PUSH_MODEL_STATE", JSON.stringify(buildDevPayload()))
       }
-    }, 500)
-  }
+    }
+  }, 50)
 }
