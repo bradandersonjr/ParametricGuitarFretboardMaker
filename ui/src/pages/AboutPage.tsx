@@ -28,7 +28,7 @@ export function AboutPage({ version, payload }: { version: string; payload: Mode
           <p className="text-sm wide:text-[15px] leading-relaxed">
             A specialized fretboard design tool for Autodesk Fusion. Design custom
             fretboards with precise control over scale length, fret positions, string
-            spacing, and more — with real-time 3D visualization.
+            spacing, and more — with a drawing that follows every change.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button className="wide:h-10 wide:px-8" onClick={() => openUrl(REPOSITORY)}><Github />GitHub</Button>

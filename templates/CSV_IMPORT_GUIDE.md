@@ -1,6 +1,8 @@
 # CSV Template Import Guide
 
-You can now import guitar templates from a CSV file! This makes it easy to:
+> **Not available yet.** The Templates page has no Import CSV button so far. This guide describes the planned format. For now, make templates in the add-in or as JSON files, as described in [README.md](README.md).
+
+Importing guitar templates from a CSV file will make it easy to:
 - Create templates in Google Sheets or Excel
 - Share templates with others via CSV files
 - Bulk-import multiple guitar configurations

@@ -4,27 +4,28 @@ A specialized Autodesk Fusion add-in for designing custom guitar fretboards with
 
 ## Features
 
-- **Parametric Design**: Adjust fretboard dimensions on-the-fly with instant visual feedback
-- **Template Support**: Pre-built templates for inch and millimeter measurements
-- **Full Parameter Control**: Fine-tune:
-  - Scale length
-  - Number of frets
-  - Fretboard radius (compound or constant)
-  - Nut width and thickness
-  - Fret wire dimensions
+- **Live preview**: A drawing of the fretboard follows the values as you type, before anything is applied to the model
+- **Studio view**: Spread the palette across the Fusion window, with a large fretboard to click, an end view and a close-up of the slots
+- **13 built-in presets**: Electric, baritone, acoustic and classical guitars, 7- and 8-string multi-scale, 4- and 5-string basses, and tenor ukulele
+- **Full parameter control**:
+  - Single or multi-scale, up to 24 frets
+  - Compound, straight or flat radius
+  - Width at the nut, string spacing and margins
+  - Fret slots, nut slot, markers and heel
   - And more
-- **Real-time Updates**: Changes propagate instantly through the design timeline
-- **Clean Workflow**: Integrated palette UI for parameter management
-- **Smart Detection**: Automatically detects if a fretboard was created with this app
+- **Options**: Turn slots, markers, zero fret, blind frets and heel curve on or off, before or after importing
+- **Reports**: Every fret, nut slot and marker position, plus widths, thickness, area and volume, ready to copy into a spreadsheet
+- **Templates and sharing**: Save your own designs, or share one as a line of text
+- **Inches or millimeters**: Follows the units of your Fusion document
 
 ## Installation
 
-1. Copy (or symlink) the `ParametricGuitarFretboardMaker` folder into your Fusion add-ins directory:
+1. Download `ParametricGuitarFretboardMaker-vX.Y.Z.zip` from the [latest release](https://github.com/bradandersonjr/ParametricGuitarFretboardMaker/releases/latest), and extract it into your Fusion add-ins directory. The "Source code" zip there won't load in Fusion, because its folder has a different name.
    - **Windows:** `%APPDATA%\Autodesk\Autodesk Fusion 360\API\AddIns\`
    - **macOS:** `~/Library/Application Support/Autodesk/Autodesk Fusion 360/API/AddIns/`
 2. In Fusion, open **Utilities → Add-Ins** (Shift+S).
 3. Find **ParametricGuitarFretboardMaker** in the list and click **Run**. Turn on **Run on Startup** as well, or the button will be gone the next time you open Fusion.
-4. A **Parametric Guitar Fretboard Maker** button appears in the Solid toolbar under **Create**.
+4. A **Parametric Guitar: Fretboard Maker** button appears in the Solid toolbar under **Create**.
 5. Click it to start designing custom fretboards.
 
 ## Updating
@@ -42,11 +43,12 @@ Saved templates and preferences are kept outside that folder, so replacing it do
 
 ## Quick Start
 
-1. Click the **Parametric Guitar Fretboard Maker** button in the toolbar
-2. Choose a template (inch or mm) to begin
-3. A palette opens on the right with all parameter controls
-4. Adjust parameters and click **Apply** to update the design
-5. Export your fretboard as a .f3d file or use it for manufacturing
+1. Open or create a design, and click the **Parametric Guitar: Fretboard Maker** button in the toolbar. The palette opens on the left. The buttons at its top right change its size.
+2. Load a preset from the **Templates** page, or start from the default values.
+3. Adjust the values. The preview follows as you type. Click **Options** to choose slots, markers, zero fret, blind frets and heel curve.
+4. Click **Import & Apply**. The fretboard opens in a new document, in the units of the design you had open.
+5. Keep adjusting, and click **Apply** to update the model.
+6. Copy the measurements you need from the **Reports** page, or export the model from Fusion.
 
 ## Project Structure
 
@@ -61,14 +63,21 @@ ParametricGuitarFretboardMaker/
 │       └── resources/                   # Toolbar button icons
 ├── lib/
 │   ├── fusionAddInUtils/                # Logging, event handlers, error handling
-│   └── parameter_bridge.py              # HTML ↔ Python parameter sync
+│   ├── parameter_bridge.py              # HTML ↔ Python parameter sync
+│   ├── feature_toggles.py               # Zero fret, blind frets, heel curve, radius
+│   ├── timeline_manager.py              # Turns features on and off in the timeline
+│   ├── palette_window.py                # Palette sizes and docking
+│   ├── studio_layout.py                 # Hides and restores Fusion's panels for Studio
+│   └── user_data.py                     # Where templates and preferences are kept
 ├── templates/                           # .f3d fretboard templates (inch & mm)
+│   └── presets/                         # Built-in presets
 ├── schema/
 │   └── parameters.schema.json           # Parameter contract (drives UI)
 ├── ui/                                  # React app source
 │   ├── src/
 │   │   ├── pages/                       # Page components
 │   │   ├── components/                  # Reusable UI components
+│   │   ├── lib/                         # Fretboard geometry, reports, units
 │   │   └── App.tsx                      # Main React app
 │   └── package.json
 ├── ui_dist/                             # Bundled offline UI build
@@ -83,14 +92,16 @@ ParametricGuitarFretboardMaker/
 
 **Parameter System**: All fretboard parameters are defined in `schema/parameters.schema.json`. This drives both the UI form and the Python parameter bridge.
 
-**Timeline Integration**: The design uses Fusion's timeline for non-destructive parameter management. Parameters are stored as design attributes and automatically updated through custom events.
+**Fretboard Templates**: The geometry lives in the two `.f3d` files. The add-in imports the one that matches the document's units and sets its user parameters. The options turn features on and off in the timeline.
+
+**Drawings and Reports**: The palette works out the fretboard's shape from the same parameters, in `ui/src/lib`. That is how it can draw and measure a fretboard before there is a model.
 
 **UI Bridge**: A bidirectional sync system keeps the React palette and Fusion design in lockstep:
 - User changes in UI → Python applies to design
 - Design changes → Payload sent back to UI for confirmation
-- Batch submit pattern prevents conflicting updates
+- All changes are applied in one rebuild
 
-**Fingerprint System**: Automatically detects if a fretboard was created with this app, enabling smart defaults and parameter reset to template values.
+**Fingerprint System**: A parameter in the design marks it as a fretboard made with this add-in. The palette then loads the design's own values, and Apply updates it instead of importing a new one.
 
 ### Key Technologies
 
@@ -106,7 +117,7 @@ ParametricGuitarFretboardMaker/
 1. Clone the repository
 2. Install Node dependencies: `cd ui && npm install`
 3. Build the UI: `npm run build`
-4. The add-in is ready to run in Fusion
+4. Copy or symlink the folder into your Fusion add-ins directory, under the name `ParametricGuitarFretboardMaker`
 
 ### Building the UI
 

@@ -18,7 +18,7 @@ Requires Autodesk Fusion (the adsk modules only exist inside Fusion's Python).
 __author__ = 'brad anderson jr.'
 __copyright__ = 'Copyright (c) 2026 brad anderson jr.'
 __license__ = 'MIT'
-__version__ = '0.3.3'
+__version__ = '0.4.0'
 __maintainer__ = 'brad anderson jr.'
 __email__ = 'brad@bradandersonjr.com'
 __status__ = 'Development'

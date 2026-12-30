@@ -17,11 +17,12 @@ const TOPICS: Topic[] = [
         </p>
         <ol className="list-decimal list-inside space-y-1 ml-2 wide:list-outside wide:ml-5 wide:space-y-2.5">
           <li>Open the add-in from the Fusion toolbar</li>
-          <li>Load a preset from the Templates page, or start from current parameters</li>
-          <li>Adjust parameters on the Parameters page</li>
-          <li>Click "Apply" to push changes into your Fusion design</li>
-          <li>View calculated specs in the Reports page</li>
-          <li>Iterate — re-adjust and apply as many times as needed</li>
+          <li>Load a preset from the Templates page, or start from the default values</li>
+          <li>Adjust the values on the Parameters page. The preview follows as you type</li>
+          <li>Click Options to choose slots, markers, Zero Fret, Blind Frets and Heel Curve</li>
+          <li>Click "Import &amp; Apply" to open the fretboard in a new document. If you changed nothing, the button says "Quick-Load Default"</li>
+          <li>Keep adjusting, and click "Apply" to update the model</li>
+          <li>Find every measurement on the Reports page</li>
         </ol>
       </div>
     ),
@@ -76,7 +77,7 @@ const TOPICS: Topic[] = [
         <ul className="list-disc list-inside space-y-1 ml-2 wide:list-outside wide:ml-5 wide:space-y-2.5">
           <li><span className="font-medium text-foreground">Presets</span> — Built-in read-only templates for electric, baritone, acoustic and classical guitars, 7- and 8-string multi-scale, 4- and 5-string basses, and tenor ukulele. They use typical dimensions, so check them against your own nut and bridge</li>
           <li><span className="font-medium text-foreground">User Templates</span> — Save your own parameter sets for reuse across different designs. Changes you haven't applied yet are included. If the name is already taken, you're asked before the old one is replaced</li>
-          <li><span className="font-medium text-foreground">Load</span> — Applying a template overwrites the current parameter values; click Apply on the Parameters page to push them into Fusion</li>
+          <li><span className="font-medium text-foreground">Load</span> — Loading a template replaces the values on the Parameters page. The model doesn't change until you click Apply there</li>
           <li><span className="font-medium text-foreground">Open Folder</span> — Access the templates folder directly to add, edit, or back up template files. It is separate from the add-in, so updating doesn't affect it</li>
         </ul>
       </div>
@@ -141,16 +142,16 @@ const TOPICS: Topic[] = [
     ),
   },
   {
-    title: "Design Reset",
+    title: "Opening a Design",
     content: (
       <div className={`space-y-2 wide:space-y-4 ${TEXT}`}>
         <p>
-          When you first apply parameters to a Fusion design, the add-in embeds a hidden fingerprint parameter to track that the design was created with this tool.
+          A fretboard made with this add-in has a parameter called FretboardFingerPrint, which is how the palette recognizes it. Leave it in the design.
         </p>
         <ul className="list-disc list-inside space-y-1 ml-2 wide:list-outside wide:ml-5 wide:space-y-2.5">
-          <li>On subsequent opens, the fingerprint is detected and the UI loads your saved parameter values automatically</li>
-          <li>If the design has no fingerprint (e.g. it was created manually or with an older version), the UI will offer to reset parameters to template defaults</li>
-          <li>Resetting does not modify your Fusion model — it only resets the values shown in the UI until you click Apply</li>
+          <li>In a design that has it, the palette shows the design's own values, and Apply updates the model</li>
+          <li>In a design without a fretboard, it starts from the default values. Import &amp; Apply opens the fretboard in a new document and leaves the design you had open as it was. A design that was still empty is closed</li>
+          <li>The reset button next to Apply drops the changes you haven't applied yet. It does not change the model</li>
         </ul>
       </div>
     ),
@@ -165,7 +166,7 @@ const TOPICS: Topic[] = [
         </div>
         <div>
           <p className="font-medium text-foreground mb-1 wide:text-base wide:font-semibold">Parameters won't apply</p>
-          <p>Make sure all values are within their specified ranges. On first use, a template must be loaded before applying for the first time.</p>
+          <p>Make sure all values are within their ranges. The button says so when one is not. If Fusion refuses a change, it is listed at the top of the Parameters page, with a button to report it.</p>
         </div>
         <div>
           <p className="font-medium text-foreground mb-1 wide:text-base wide:font-semibold">Unexpected fret spacing</p>
@@ -173,7 +174,7 @@ const TOPICS: Topic[] = [
         </div>
         <div>
           <p className="font-medium text-foreground mb-1 wide:text-base wide:font-semibold">Radius mode values disappeared</p>
-          <p>When you switch radius modes (e.g. Compound to Flat), your previous values are cached and restored if you switch back. However, if you apply the change to Fusion and then want to restore previous values, click Apply again while in the target mode — the backend cache will restore the saved values.</p>
+          <p>When you switch the radius, for example from Compound to Flat, the design remembers the values you had. Switch back and click Apply to restore them.</p>
         </div>
       </div>
     ),

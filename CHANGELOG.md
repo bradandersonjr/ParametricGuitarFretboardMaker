@@ -5,7 +5,7 @@ All notable changes to Parametric Guitar Fretboard Maker will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-30
 
 ### Added
 
@@ -88,6 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   length that the template stores but never uses. The heel is parallel to the
   last fret and starts from the bass edge, so the default fretboard's treble
   edge is 18.861 in long, not 19.
+- Help described an offer to reset parameters that the palette does not make. It
+  now explains what Import & Apply does and how a fretboard is recognized.
 
 ## [0.3.3] - 2026-12-30
 

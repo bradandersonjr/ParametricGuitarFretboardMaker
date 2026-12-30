@@ -71,8 +71,8 @@ Design templates used internally:
 - fretboard_metric.f3d - Template for metric (mm) documents
 
 ### Parameter Reference
-- ExportedParametersImperial.csv - All 76 parameters exported from Fusion (imperial/inch units)
-- ExportedParametersMetric.csv - All 76 parameters exported from Fusion (metric/mm units)
+- ExportedParametersImperial.csv - User parameters of the imperial template, exported from Fusion
+- ExportedParametersMetric.csv - User parameters of the metric template, exported from Fusion
 
 ---
 
@@ -100,10 +100,10 @@ Open the file and modify only the parameters you want to customize:
 Save your file as my_template.json in your templates folder
 
 ### Step 3: Load in the Add-in
-1. Open the Parametric Guitar Fretboard Maker
-2. Go to Templates page
-3. Find your template in the list
-4. Click "Import & Apply"
+1. Open Parametric Guitar: Fretboard Maker
+2. Go to the Templates page
+3. Click "Load" on your template, under My templates
+4. Click "Import & Apply" on the Parameters page, or "Apply" if the design already has a fretboard
 
 ---
 

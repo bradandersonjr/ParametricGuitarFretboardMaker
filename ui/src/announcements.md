@@ -1,6 +1,6 @@
 # Announcements
 
-New in v0.3.3: Nut Length now sets the width at the nut, and changes apply faster!
+New in v0.4.0: a live preview, Studio view, and full fretboard measurements in Reports!
 
 Stay up to date with the latest news and updates from [Parametric Guitar](https://www.ParametricGuitar.com)!
 

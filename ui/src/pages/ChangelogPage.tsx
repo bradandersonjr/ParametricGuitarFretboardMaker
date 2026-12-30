@@ -13,8 +13,32 @@ interface Release {
 /** Newest first */
 const RELEASES: Release[] = [
   {
-    version: "v0.3.3",
+    version: "v0.4.0",
     date: "Current",
+    summary: "Live preview, Studio view, full measurements in Reports, and ten more presets",
+    changes: [
+      "A drawing of the fretboard follows the values as you type, before you apply them",
+      "Studio view: a large fretboard to click, an end view, and a close-up of the slots, across the width of the Fusion window",
+      "Compact, Full and Studio palette sizes. Each is remembered, along with where the palette is docked",
+      "Options can be picked before importing: slots, markers, Zero Fret, Blind Frets, and Heel Curve",
+      "The drawings follow the Options panel, on every page",
+      "Reports measures the whole fretboard, with nut slot and marker positions, bridge, taper, area, and volume",
+      "Reports: copy every measurement into a spreadsheet with one button",
+      "Ten more presets, 13 in all: 6-strings, baritone, 8-string, acoustic, classical, basses, and tenor ukulele",
+      "Templates and Share show a picture of each fretboard",
+      "Drawings can be detailed, in wood, metal and pearl, or plain",
+      "More settings are in view at once, and every page fits every palette size",
+      "A floating palette stays floating when it is closed and opened again",
+      "Fixed: turning off Blind Frets blocked Apply",
+      "Fixed: Blind Fret and Heel Curve Radius kept showing their old value after a change in the Options panel",
+      "Fixed: the Parameters page was cut off in a narrow palette",
+      "Fixed: Reports cut off numbers with many decimals in a narrow palette",
+      "Fixed: Reports made the treble edge too long in multi-scale",
+    ],
+  },
+  {
+    version: "v0.3.3",
+    date: "2026-12-30",
     summary: "Shows when Fusion is working, plus fixes for Reports, Options, and importing",
     changes: [
       "A message now shows while Fusion is rebuilding, and closes once it is responding again",
