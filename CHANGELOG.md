@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Live preview.** A drawing of the fretboard at the top of the Parameters page
+  follows the values as they are typed, before anything is applied. It shows the
+  outline, nut, frets, strings and markers, with the width at the nut and heel
+  and the overall length. It is worked out the way the template builds the
+  model, and matches the solid saved in both templates to within 0.005 in. It
+  can be hidden, and stays hidden.
+- **Ten more built-in presets**, 13 in all: 24.75" and 25" 6-strings, baritone,
+  multi-scale 8-string, steel-string acoustic, classical, 5-string, multi-scale
+  5-string and short-scale basses, and tenor ukulele. They are based on typical
+  published dimensions.
+
+### Fixed
+
+- **Nut to heel end (treble) in Reports was too long in multi-scale.** It used a
+  length that the template stores but never uses. The heel is parallel to the
+  last fret and starts from the bass edge, so the default fretboard's treble
+  edge is 18.861 in long, not 19.
+
 ## [0.3.3] - 2026-12-30
 
 ### Added

@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { copyText } from "@/lib/clipboard"
+import { buildFretboardShape } from "@/lib/fretboard-shape"
 import { buildGuitarReport, type GuitarReport } from "@/lib/guitar-math"
 import { usePreferences } from "@/hooks/usePreferences"
 import type { ModelPayload } from "@/types"
@@ -115,6 +116,7 @@ export function ReportsPage({ payload }: { payload: ModelPayload | null }) {
   const [prefs, updatePrefs] = usePreferences()
   const precision = prefs.reportsPrecision
   const report = useMemo(() => (payload ? buildGuitarReport(payload) : null), [payload])
+  const heelEndTreble = useMemo(() => (payload && buildFretboardShape(payload)?.heelEndTreble) ?? null, [payload])
   const documentUnit = payload?.documentUnit ?? "in"
 
   const setPrecision = (value: number) => {
@@ -157,7 +159,7 @@ export function ReportsPage({ payload }: { payload: ModelPayload | null }) {
                   <ValRow label="Nut to last fret (bass)" value={report.lastFretBass} unit={documentUnit} precision={precision} />
                   <ValRow label="Nut to last fret (treble)" value={report.lastFretTreble} unit={documentUnit} precision={precision} />
                   <ValRow label="Nut to heel end (bass)" value={report.heelEndBass} unit={documentUnit} precision={precision} />
-                  <ValRow label="Nut to heel end (treble)" value={report.heelEndTreble} unit={documentUnit} precision={precision} />
+                  <ValRow label="Nut to heel end (treble)" value={heelEndTreble} unit={documentUnit} precision={precision} />
                 </>
               )}
               {!report.isMultiScale && (

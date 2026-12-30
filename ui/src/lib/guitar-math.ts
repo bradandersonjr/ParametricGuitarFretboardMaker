@@ -52,7 +52,6 @@ export interface GuitarReport {
   lastFretBass: number
   lastFretTreble: number
   heelEndBass: number | null
-  heelEndTreble: number | null
 }
 
 // ── Helpers ────────────────────────────────────────────────────────
@@ -142,11 +141,12 @@ export function computeFretPositions(
   return positions
 }
 
-/** Distance from the nut to the heel end of the fretboard, along one edge.
+/** Distance from the nut to the heel end of the fretboard, along the bass edge.
  *
- * This is the template's FretboardLengthBassRND and FretboardLengthTrebRND,
- * which are formulas and so are not sent to the palette. They round the last
- * fret to the nearest 1/8 of the template's own unit, then add the extension. */
+ * This is the template's FretboardLengthBassRND, which is a formula and so is
+ * not sent to the palette. It rounds the last fret to the nearest 1/8 of the
+ * template's own unit, then adds the extension. The treble edge follows from
+ * it, see fretboard-shape.ts. */
 function heelEnd(lastFret: number, heelExtension: number | null, documentUnit: string): number | null {
   if (heelExtension == null) return null
   const templateUnit = isMetricUnit(documentUnit) ? "mm" : "in"
@@ -210,6 +210,5 @@ export function buildGuitarReport(payload: ModelPayload): GuitarReport {
     lastFretBass,
     lastFretTreble,
     heelEndBass: heelEnd(lastFretBass, heelExtension, documentUnit),
-    heelEndTreble: heelEnd(lastFretTreble, heelExtension, documentUnit),
   }
 }

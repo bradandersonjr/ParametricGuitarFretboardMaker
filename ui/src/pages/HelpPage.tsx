@@ -54,6 +54,10 @@ export function HelpPage() {
                 <p>Set independent scale lengths for the bass and treble sides. Improves intonation and ergonomics on extended-range instruments. The Neutral Fret determines where the fret runs perpendicular to the strings.</p>
               </div>
               <div>
+                <p className="font-medium text-foreground mb-1">Preview</p>
+                <p>A drawing of the fretboard from above that follows the values as you type, before you apply them. It lies as in Fusion's Top view, with the nut on the right and the bass side up. Markers are always drawn in the Circles layout, and sections turned off in the Options panel are still shown. Click its title to hide it.</p>
+              </div>
+              <div>
                 <p className="font-medium text-foreground mb-1">Search &amp; Undo</p>
                 <p>Use the search bar to filter parameters by name. Tick the box below it to only show settings that change the model. Undo and redo buttons track changes within the current session.</p>
               </div>
@@ -68,7 +72,7 @@ export function HelpPage() {
                 The Templates page lets you save and load full parameter sets as named templates.
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li><span className="font-medium text-foreground">Presets</span> — Built-in read-only templates for common guitar types (standard 6-string, 4-string bass, and multi-scale 7-string)</li>
+                <li><span className="font-medium text-foreground">Presets</span> — Built-in read-only templates for electric, baritone, acoustic and classical guitars, 7- and 8-string multi-scale, 4- and 5-string basses, and tenor ukulele. They use typical dimensions, so check them against your own nut and bridge</li>
                 <li><span className="font-medium text-foreground">User Templates</span> — Save your own parameter sets for reuse across different designs. Changes you haven't applied yet are included. If the name is already taken, you're asked before the old one is replaced</li>
                 <li><span className="font-medium text-foreground">Load</span> — Applying a template overwrites the current parameter values; click Apply on the Parameters page to push them into Fusion</li>
                 <li><span className="font-medium text-foreground">Open Folder</span> — Access the templates folder directly to add, edit, or back up template files. It is separate from the add-in, so updating doesn't affect it</li>

@@ -42,9 +42,21 @@ Parameter reference file with 54 of the 55 editable parameters at their schema d
 
 ### Preset Templates (presets/)
 Built-in templates you can load directly in the add-in:
-- standard_guitar.json - 22-fret single-scale 6-string
-- bass_guitar.json - 21-fret 4-string bass
-- multiscale_7string.json - 24-fret fan-fret 7-string
+- standard_guitar.json - 25.5" 22-fret 6-string
+- single_cut_guitar.json - 24.75" 22-fret 6-string
+- double_cut_guitar.json - 25" 24-fret 6-string
+- baritone_guitar.json - 27" 22-fret 6-string baritone
+- multiscale_7string.json - 27"-25.5" 24-fret fan-fret 7-string
+- multiscale_8string.json - 28"-26.5" 24-fret fan-fret 8-string
+- acoustic_guitar.json - 25.4" 20-fret steel-string acoustic
+- classical_guitar.json - 650 mm 19-fret classical, flat fretboard
+- bass_guitar.json - 34" 21-fret 4-string bass
+- bass_guitar_5string.json - 34" 21-fret 5-string bass
+- bass_guitar_multiscale_5string.json - 37"-34" 24-fret fan-fret 5-string bass
+- bass_guitar_short_scale.json - 30" 19-fret 4-string bass
+- tenor_ukulele.json - 17" 19-fret tenor ukulele, flat fretboard
+
+They are starting points based on typical published dimensions, not copies of a particular instrument. Check the widths and string spacing against your own nut and bridge before cutting.
 
 ### User Templates
 Templates you save in the add-in are not kept here, because updating the add-in replaces this folder. They are in your user profile:

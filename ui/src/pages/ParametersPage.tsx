@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { addMessageHandler, openUrl, sendToPython } from "@/lib/fusion-bridge"
+import { SHAPE_SETTINGS } from "@/lib/fretboard-shape"
 import { problemReportUrl } from "@/lib/problem-report"
 import { isMetricUnit } from "@/lib/units"
 import { convertLength, extractParamValue } from "@/lib/guitar-math"
@@ -40,6 +41,7 @@ import {
 } from "@dnd-kit/sortable"
 
 // Extracted components
+import { FretboardPreview } from "@/components/FretboardPreview"
 import {
   expressionsEqual,
   isUnused,
@@ -54,11 +56,14 @@ import {
 
 export function ParametersPage({
   payload,
+  current,
   showImportSuccess,
   onDismissImportSuccess,
   onUnappliedValuesChange,
 }: {
   payload: ModelPayload | null
+  /** The payload plus the values not applied yet, which the preview draws */
+  current: ModelPayload | null
   showImportSuccess?: boolean
   onDismissImportSuccess?: () => void
   /** Called with the expression of every value that differs from the payload */
@@ -708,6 +713,15 @@ export function ParametersPage({
           )}
         </div>
       </div>
+
+      {current && (
+        <FretboardPreview
+          payload={current}
+          hasInvalidValue={SHAPE_SETTINGS.some((name) => name in validationErrors)}
+          open={prefs.showPreview}
+          onOpenChange={(open) => updatePrefs({ showPreview: open })}
+        />
+      )}
 
       {/* Search bar and status banners */}
       <div className="shrink-0 border-b border-border">

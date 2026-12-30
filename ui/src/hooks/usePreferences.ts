@@ -12,6 +12,8 @@ export interface UserPreferences {
   collapsedGroups: string[]
   /** If true, leave settings that don't change the model out of the list */
   hideUnusedSettings: boolean
+  /** If true, draw the fretboard at the top of the Parameters page */
+  showPreview: boolean
 }
 
 const DEFAULTS: UserPreferences = {
@@ -20,6 +22,7 @@ const DEFAULTS: UserPreferences = {
   groupOrder: null,
   collapsedGroups: [],
   hideUnusedSettings: false,
+  showPreview: true,
 }
 
 const STORAGE_KEY = "pgfm_preferences"

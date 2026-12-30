@@ -33,6 +33,7 @@ DEFAULTS: Dict[str, Any] = {
     ],
     'collapsedGroups': [],
     'hideUnusedSettings': False,
+    'showPreview': True,
 }
 
 # Misspelled in the default order before 0.3.3, which put these sections last.

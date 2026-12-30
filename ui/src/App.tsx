@@ -98,6 +98,7 @@ function App() {
             <div className={activePage === "parameters" ? "flex flex-col flex-1 min-h-0" : "hidden"}>
               <ParametersPage
                 payload={payload}
+                current={current}
                 showImportSuccess={importSuccess}
                 onDismissImportSuccess={() => setImportSuccess(false)}
                 onUnappliedValuesChange={setUnappliedValues}
