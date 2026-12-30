@@ -24,6 +24,8 @@ def build_context(pending: dict, units: str, trace: str = '') -> dict:
              for item in creates]
     if pending.get('radiusMode'):
         sent.append(f'radius mode = {pending["radiusMode"]}')
+    sent += [f'option: {option.get("action", "")} {option.get("data", "")}'
+             for option in pending.get('options') or []]
 
     return {
         'fusion': app.version,

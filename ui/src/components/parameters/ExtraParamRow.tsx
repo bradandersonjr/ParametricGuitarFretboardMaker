@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Pen } from "lucide-react"
+import { Description } from "./Description"
 import { filterNumericInput } from "./helpers"
 import { ParamInfoModal } from "./ParamInfoModal"
 import type { ExtraParamRowProps } from "./types"
@@ -25,7 +26,7 @@ export function ExtraParamRow({
   return (
     <>
       <div
-        className="py-2 rounded-lg border border-purple-300 dark:border-purple-700 bg-purple-50/20 dark:bg-purple-950/10 hover:bg-purple-50/50 dark:hover:bg-purple-950/20 transition-colors group/row flex items-center"
+        className="py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-purple-50/20 dark:bg-purple-950/10 hover:bg-purple-50/50 dark:hover:bg-purple-950/20 transition-colors group/row flex items-center"
       >
         <button
           onClick={() => setEditOpen(true)}
@@ -41,9 +42,7 @@ export function ExtraParamRow({
           <div className="flex items-center gap-3">
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-foreground">{param.name}</p>
-              {param.description && (
-                <p className="text-xs text-muted-foreground mt-0.5">{param.description}</p>
-              )}
+              {param.description && <Description text={param.description} />}
             </div>
           <div
             className="flex items-center gap-1 shrink-0"

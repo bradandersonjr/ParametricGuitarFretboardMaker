@@ -19,6 +19,8 @@ from ... import config
 from ...lib import parameter_bridge
 from ...lib import preferences
 from ...lib import csv_converter
+from ...lib import palette_window
+from ...lib import studio_layout
 from ...lib import work_status
 from ...lib import problem_report
 from ...lib import user_data
@@ -91,6 +93,11 @@ _pending_apply = None
 _TIMELINE_EVENT_ID = f'{config.COMPANY_NAME}_{config.ADDIN_NAME}_timelineOp'
 _pending_timeline_op = None
 
+# ── Deferred layout event ───────────────────────────────────────────
+# Hiding the browser runs a Fusion command, which must not happen inside the
+# palette and document events that call for it.
+_LAYOUT_EVENT_ID = f'{config.COMPANY_NAME}_{config.ADDIN_NAME}_studioLayout'
+
 
 # ═══════════════════════════════════════════════════════════════════
 # Factory-generated deferred operations
@@ -137,6 +144,14 @@ _ACTION_HANDLERS = {
     'TOGGLE_ZERO_FRET': _queue_zero_fret_op,
     'TOGGLE_BLIND_FRETS': _queue_blind_frets_op,
     'TOGGLE_HEEL_CURVE': _queue_heel_curve_op,
+}
+
+# The same actions when they were picked before importing, with the option's name
+_OPTION_HANDLERS = {
+    'REMAP_HOLE_TO_SELECTION_SET': (_hole_handler, 'Markers'),
+    'TOGGLE_ZERO_FRET': (_zero_fret_handler, 'Zero Fret'),
+    'TOGGLE_BLIND_FRETS': (_blind_frets_handler, 'Blind Frets'),
+    'TOGGLE_HEEL_CURVE': (_heel_curve_handler, 'Heel Curve'),
 }
 
 
@@ -187,6 +202,11 @@ def start(is_startup=False):
     timeline_event = app.registerCustomEvent(_TIMELINE_EVENT_ID)
     futil.add_handler(timeline_event, _deferred_timeline_handler)
 
+    layout_event = app.registerCustomEvent(_LAYOUT_EVENT_ID)
+    futil.add_handler(layout_event, _deferred_layout_handler)
+    # In case Fusion closed while Studio had the browser hidden
+    _queue_layout()
+
     check_event = app.registerCustomEvent(work_status.CHECK_EVENT_ID)
     futil.add_handler(check_event, work_status.on_check_event)
 
@@ -230,9 +250,16 @@ def stop():
     if palette:
         palette.deleteMe()
 
+    try:
+        studio_layout.sync(False)
+    except Exception:
+        futil.log(f'{CMD_NAME}: Could not restore the layout: {traceback.format_exc()}',
+                  adsk.core.LogLevels.ErrorLogLevel)
+
     # Unregister manual deferred events
     app.unregisterCustomEvent(_APPLY_EVENT_ID)
     app.unregisterCustomEvent(_TIMELINE_EVENT_ID)
+    app.unregisterCustomEvent(_LAYOUT_EVENT_ID)
     app.unregisterCustomEvent(work_status.CHECK_EVENT_ID)
 
     # Unregister all factory-generated deferred events
@@ -306,6 +333,7 @@ def _show_palette(payload):
     is_new = palette is None
 
     if is_new:
+        width, height = palette_window.opening_size()
         palette = ui.palettes.add(
             id=PALETTE_ID,
             name=PALETTE_NAME,
@@ -313,18 +341,18 @@ def _show_palette(payload):
             isVisible=True,
             showCloseButton=True,
             isResizable=True,
-            width=680,
-            height=1000,
+            width=width,
+            height=height,
             useNewWebBrowser=True
         )
         futil.add_handler(palette.closed, palette_closed)
         futil.add_handler(palette.incomingFromHTML, palette_incoming)
         futil.log(f'{CMD_NAME}: Created palette')
+        palette_window.restore(palette)
     else:
+        # Shown wherever the user left it, docked or floating
         palette.isVisible = True
-
-    if palette.dockingState == adsk.core.PaletteDockingStates.PaletteDockStateFloating:
-        palette.dockingState = adsk.core.PaletteDockingStates.PaletteDockStateLeft
+        palette_window.record(palette)
 
     if is_new:
         _pending_payload = payload
@@ -333,7 +361,9 @@ def _show_palette(payload):
         palette.sendInfoToHTML('PALETTE_RESHOWN', '{}')
         _push_theme(palette)
         _push_preferences(palette)
+        _push_palette_size(palette)
         _send_payload(palette, payload)
+    _queue_layout()
 
 
 def _send_payload(palette, payload):
@@ -347,6 +377,7 @@ def _send_payload(palette, payload):
 def palette_closed(args: adsk.core.UserInterfaceGeneralEventArgs):
     """Called when the user closes the palette."""
     futil.log(f'{CMD_NAME}: Palette closed')
+    _queue_layout('closed')
 
 
 def _close_palette():
@@ -354,6 +385,7 @@ def _close_palette():
     palette = ui.palettes.itemById(PALETTE_ID)
     if palette:
         palette.isVisible = False
+        _queue_layout()
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -387,6 +419,12 @@ def palette_incoming(args: adsk.core.HTMLEventArgs):
 
     elif action == 'cancel':
         _close_palette()
+
+    elif action == 'RESIZE_PALETTE':
+        _on_resize_palette(args.data)
+
+    elif action == 'PALETTE_RESIZED':
+        _on_palette_resized()
 
     elif action == 'OPEN_URL':
         _on_open_url(args.data)
@@ -521,6 +559,7 @@ def _on_palette_ready():
 
     _push_theme(palette)
     _push_preferences(palette)
+    _push_palette_size(palette)
 
     design = adsk.fusion.Design.cast(app.activeProduct)
     if design:
@@ -552,6 +591,53 @@ def _on_refresh_request():
         palette = ui.palettes.itemById(PALETTE_ID)
         if palette:
             _send_payload(palette, payload)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# Palette size handlers
+# ═══════════════════════════════════════════════════════════════════
+
+def _push_palette_size(palette, resizes=False):
+    """Tell the page which size is in use, and whether it is about to change."""
+    palette.sendInfoToHTML('PALETTE_SIZE', json.dumps({'mode': palette_window.mode(), 'resizes': resizes}))
+
+
+def _on_resize_palette(data_json):
+    """Switch to the size chosen with the buttons on the page."""
+    palette = ui.palettes.itemById(PALETTE_ID)
+    if not palette:
+        return
+    try:
+        request = json.loads(data_json)
+        resizes = palette_window.switch_mode(palette, request['mode'], request.get('screen'))
+        _push_palette_size(palette, resizes)
+        _queue_layout()
+    except Exception:
+        futil.log(f'{CMD_NAME}: Could not resize the palette: {traceback.format_exc()}',
+                  adsk.core.LogLevels.ErrorLogLevel)
+
+
+def _on_palette_resized():
+    """Remember the size after the user, or Fusion, changed it."""
+    palette = ui.palettes.itemById(PALETTE_ID)
+    if palette:
+        palette_window.settle(palette)
+
+
+def _queue_layout(info=''):
+    """Have the browser and ViewCube hidden or shown to suit the palette."""
+    app.fireCustomEvent(_LAYOUT_EVENT_ID, info)
+
+
+def _deferred_layout_handler(args: adsk.core.CustomEventArgs):
+    """Hide the browser and ViewCube only while the Studio palette is showing."""
+    info = args.additionalInfo
+    palette = ui.palettes.itemById(PALETTE_ID)
+    in_studio = bool(info != 'closed' and palette and palette.isVisible and palette_window.mode() == 'studio')
+    # Once more shortly after, in case Fusion had yet to catch up. Failing
+    # that, the next document to open tries again.
+    if studio_layout.sync(in_studio) and info != 'again':
+        _queue_layout('again')
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1121,7 +1207,30 @@ def _apply_pending(pending: dict) -> dict:
         # What the palette sent wins: it can hold radii typed after the switch.
         param_values = {**parameter_bridge.radius_mode_expressions(design, mode), **param_values}
 
-    return parameter_bridge.apply_parameters(design, param_values, creates=creates)
+    result = parameter_bridge.apply_parameters(design, param_values, creates=creates)
+    # After the parameters: turning Heel Curve off remembers the radius to go back to.
+    result['errors'] += _apply_options(design, pending.get('options') or [])
+    return result
+
+
+def _apply_options(design, options: list) -> list:
+    """Make the choices picked in the Options panel before importing, and return the errors."""
+    errors = []
+    for option in options:
+        action = option.get('action', '')
+        data = option.get('data') or {}
+        if action == 'APPLY_TIMELINE_CHANGES':
+            failed = _set_timeline_items(design, data.get('changes', []))
+            errors += [f'Could not turn {name} on or off' for name in failed]
+        elif action in _OPTION_HANDLERS:
+            handler, label = _OPTION_HANDLERS[action]
+            work_status.announce('Rebuilding the fretboard', f'Setting {label}')
+            result = handler(design, data)
+            if not result['success']:
+                errors.append(f'Could not set {label}: {result["message"]}')
+        else:
+            errors.append(f'Unknown option: {action}')
+    return errors
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1240,7 +1349,26 @@ def _apply_timeline_changes(changes: list) -> bool:
                   adsk.core.LogLevels.ErrorLogLevel)
         return False
 
-    success_count = 0
+    failed = _set_timeline_items(design, changes)
+    success_count = len(changes) - len(failed)
+    result = {
+        'success': len(failed) == 0,
+        'message': f'Applied {success_count} change(s)' + (f' ({len(failed)} failed)' if failed else ''),
+        'successCount': success_count,
+        'failed': failed,
+    }
+
+    futil.log(f'{CMD_NAME}: Timeline result: {result["message"]}')
+
+    palette = ui.palettes.itemById(PALETTE_ID)
+    if palette:
+        palette.sendInfoToHTML('TIMELINE_OPERATION_RESULT', json.dumps(result))
+
+    return not failed
+
+
+def _set_timeline_items(design, changes: list) -> list:
+    """Suppress or restore timeline items, and return the names of any that failed."""
     failed = []
 
     for step, change in enumerate(changes, start=1):
@@ -1266,7 +1394,6 @@ def _apply_timeline_changes(changes: list) -> bool:
 
             if result.get('success'):
                 futil.log(f'{CMD_NAME}: {action_name} OK')
-                success_count += 1
             else:
                 futil.log(f'{CMD_NAME}: {action_name} FAILED: {result.get("message", "?")}',
                           adsk.core.LogLevels.ErrorLogLevel)
@@ -1276,20 +1403,7 @@ def _apply_timeline_changes(changes: list) -> bool:
                       adsk.core.LogLevels.ErrorLogLevel)
             failed.append(name)
 
-    result = {
-        'success': len(failed) == 0,
-        'message': f'Applied {success_count} change(s)' + (f' ({len(failed)} failed)' if failed else ''),
-        'successCount': success_count,
-        'failed': failed,
-    }
-
-    futil.log(f'{CMD_NAME}: Timeline result: {result["message"]}')
-
-    palette = ui.palettes.itemById(PALETTE_ID)
-    if palette:
-        palette.sendInfoToHTML('TIMELINE_OPERATION_RESULT', json.dumps(result))
-
-    return not failed
+    return failed
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -1299,6 +1413,9 @@ def _apply_timeline_changes(changes: list) -> bool:
 def on_document_activated(args: adsk.core.DocumentEventArgs):
     """Hide the palette when its document is left, and show it again on return."""
     global _hidden_by_switch
+
+    # Runs once this has shown or hidden the palette
+    _queue_layout()
 
     palette = ui.palettes.itemById(PALETTE_ID)
     if not palette or not _owner_document:

@@ -394,6 +394,7 @@ def build_ui_payload(design: adsk.fusion.Design):
         'hasFingerprint': has_fingerprint,
         'documentUnit': doc_unit,
         'rememberedRadii': get_remembered_radii(design),
+        'optionStates': build_options_payload(design),
     }
 
     futil.log(
@@ -578,10 +579,14 @@ def get_group_states(design: adsk.fusion.Design) -> list:
 
 
 def build_options_payload(design: adsk.fusion.Design) -> dict:
-    """Build the PUSH_GROUP_STATES payload the Options panel draws itself from."""
+    """Build the PUSH_GROUP_STATES payload, for the Options panel and the drawings."""
+    # Two of the buttons change a setting that the Parameters page also lists.
+    # Their values go along, in centimeters, so the page doesn't show old ones.
+    params = (design.userParameters.itemByName(name) for name in ('BlindFret', 'HeelCurveRadius'))
     return {
         'groups': get_group_states(design),
         'options': get_option_states(design),
+        'values': {param.name: param.value for param in params if param},
     }
 
 

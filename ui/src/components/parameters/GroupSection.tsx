@@ -3,15 +3,19 @@ import { ChevronDown, ChevronRight, LayoutGrid, X, Plus, AlertCircle, GripVertic
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
-import { expressionsEqual, isUnused } from "./helpers"
+import { expressionsEqual, isUnused, settingUnit } from "./helpers"
 import { SchemaParamRow } from "./SchemaParamRow"
 import { ExtraParamRow } from "./ExtraParamRow"
 import { AddParamForm } from "./AddParamForm"
+import { Description } from "./Description"
 import type {
   GroupSectionProps,
   CustomCategorySectionProps,
   UncategorizedSectionProps,
 } from "./types"
+
+/** Settings side by side in a palette as wide as the screen */
+const COLUMNS = "fullwidth:grid fullwidth:grid-cols-2 fullwidth:gap-x-8 fullwidth:gap-y-1 fullwidth:space-y-0 ultrawide:grid-cols-3"
 
 // ── Sortable group wrapper ─────────────────────────────────────────
 
@@ -59,6 +63,7 @@ export function GroupSection({
   validationErrors,
   editStartValues,
   errorFilter,
+  partFilter,
   pendingParams,
   categorizedExtras,
   groupSchemas,
@@ -98,9 +103,13 @@ export function GroupSection({
       }
     }
 
+    // Below 0 while Blind Frets is off in the Options panel
+    if (p.name === "BlindFret" && parseFloat(displayValues["BlindFret"] ?? "") < 0) return false
+
     if (errorFilter !== null) {
       return errorFilter.has(p.name)
     }
+    if (partFilter !== null && !partFilter.has(p.name)) return false
 
     // A search still finds hidden settings, and a changed one stays in view
     // because Apply counts it.
@@ -118,13 +127,13 @@ export function GroupSection({
   })
 
   const filteredExtras = categorizedExtras.filter((p) => {
-    if (errorFilter !== null) return false
+    if (errorFilter !== null || partFilter !== null) return false
     const query = searchQuery.toLowerCase()
     return p.name.toLowerCase().includes(query) || p.description.toLowerCase().includes(query)
   })
 
   const filteredPending = pendingParams.filter((p) => {
-    if (errorFilter !== null) return false
+    if (errorFilter !== null || partFilter !== null) return false
     const query = searchQuery.toLowerCase()
     return p.name.toLowerCase().includes(query) || p.description.toLowerCase().includes(query)
   })
@@ -183,10 +192,10 @@ export function GroupSection({
         </button>
       </div>
       {open && (
-        <div className="px-3 py-3 space-y-2">
+        <div className={`px-3 max-[560px]:px-2 py-2 space-y-1 ${COLUMNS}`}>
           {filteredParams.map((param) => {
             const modified = !expressionsEqual(displayValues[param.name] ?? "", originalExpressions[param.name] ?? "")
-            const displayUnit = param.unit || (param.unitKind === "length" ? documentUnit : param.unitKind === "angle" ? "deg" : "")
+            const displayUnit = settingUnit(param, documentUnit)
             const hasError = !!validationErrors[param.name]
             return (
               <SchemaParamRow
@@ -243,7 +252,7 @@ export function GroupSection({
             return (
               <div
                 key={p.id}
-                className="px-2 py-2 rounded-lg border-l-2 border-amber-400 bg-amber-50/40 dark:bg-amber-950/10"
+                className="px-2 py-1 rounded-lg border-l-2 border-amber-400 bg-amber-50/40 dark:bg-amber-950/10"
               >
                 <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0">
@@ -253,9 +262,7 @@ export function GroupSection({
                         New
                       </span>
                     </div>
-                    {p.description && (
-                      <p className="text-xs text-muted-foreground mt-0.5">{p.description}</p>
-                    )}
+                    {p.description && <Description text={p.description} />}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <div className="w-[19px] shrink-0" />
@@ -286,12 +293,14 @@ export function GroupSection({
           })}
 
           {isAddFormOpen && (
-            <AddParamForm
-              groupId={group.id}
-              documentUnit={documentUnit}
-              allParamNames={allParamNames}
-              onCancel={onCloseAddForm}
-            />
+            <div className="col-span-full">
+              <AddParamForm
+                groupId={group.id}
+                documentUnit={documentUnit}
+                allParamNames={allParamNames}
+                onCancel={onCloseAddForm}
+              />
+            </div>
           )}
         </div>
       )}
@@ -365,7 +374,7 @@ export function CustomCategorySection({
         </Tooltip>
       </button>
       {open && (
-        <div className="px-3 py-3 space-y-2">
+        <div className={`px-3 max-[560px]:px-2 py-2 space-y-1 ${COLUMNS}`}>
           {filteredParams.map((param) => {
             const modified = !expressionsEqual(displayValues[param.name] ?? "", originalExpressions[param.name] ?? "")
             const unit = parameterMap[param.name]?.unit || ""
@@ -390,12 +399,14 @@ export function CustomCategorySection({
             )
           })}
           {isAddFormOpen && (
-            <AddParamForm
-              groupId={category.id}
-              documentUnit={documentUnit}
-              allParamNames={allParamNames}
-              onCancel={onCloseAddForm}
-            />
+            <div className="col-span-full">
+              <AddParamForm
+                groupId={category.id}
+                documentUnit={documentUnit}
+                allParamNames={allParamNames}
+                onCancel={onCloseAddForm}
+              />
+            </div>
           )}
         </div>
       )}
@@ -451,7 +462,7 @@ export function UncategorizedSection({
         </span>
       </button>
       {open && (
-        <div className="px-3 py-3 space-y-2 bg-blue-50/50 dark:bg-blue-950/20">
+        <div className={`px-3 max-[560px]:px-2 py-2 space-y-1 bg-blue-50/50 dark:bg-blue-950/20 ${COLUMNS}`}>
           {filteredParams.map((param) => {
             const modified = !expressionsEqual(displayValues[param.name] ?? "", originalExpressions[param.name] ?? "")
             const unit = parameterMap[param.name]?.unit || ""

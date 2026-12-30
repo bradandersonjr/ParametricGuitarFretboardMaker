@@ -51,6 +51,10 @@ export interface ModelPayload {
   hasFingerprint?: boolean
   documentUnit?: string
   rememberedRadii?: RememberedRadii
+  /** Sent with a live design only */
+  optionStates?: OptionStates
+  /** Added in the palette, for the drawings. Without it they show the template's options. */
+  board?: BoardOptions
 }
 
 export interface GuitarTemplate {
@@ -82,6 +86,30 @@ export interface PendingParam {
 export interface GroupState {
   name: string
   suppressed: boolean
+}
+
+/** What the Options panel controls, as the design has it */
+export interface OptionStates {
+  groups: GroupState[]
+  /** State index by button id. One that could not be read is left out. */
+  options: Record<string, number>
+  /** The settings that a button changes, in centimeters */
+  values: Record<string, number>
+}
+
+/** What the options make of the fretboard, for drawing it */
+export interface BoardOptions {
+  fretSlots: boolean
+  nutSlot: boolean
+  markers: boolean
+  heelFillet: boolean
+  offsetMarkers: boolean
+  /** Moves the nut back to make room */
+  zeroFret: boolean
+  /** Separate from the above, because the Fret Slot Cuts toggle also switches it */
+  zeroFretSlot: boolean
+  /** Settings that importing will replace, in document units */
+  values?: Record<string, number>
 }
 
 /** Work Fusion is about to start. The palette freezes until it ends. */

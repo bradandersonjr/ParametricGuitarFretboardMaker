@@ -14,7 +14,7 @@ export function VersionHeader({ version, isOutdated }: VersionHeaderProps) {
       <TooltipTrigger asChild>
         <button
           onClick={() => openUrl(GITHUB_REPO_URL)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md hover:bg-muted/80 transition-colors group cursor-pointer bg-none border-none p-0"
+          className="inline-flex items-center gap-1.5 px-2.5 max-[560px]:px-1.5 py-1 rounded-md hover:bg-muted/80 transition-colors group cursor-pointer bg-none border-none p-0"
         >
           <span className="text-xs font-mono text-muted-foreground group-hover:text-foreground transition-colors">
             v{version}

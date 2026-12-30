@@ -1,80 +1,62 @@
+import { ExternalLink, Github } from "lucide-react"
+import IconSvg from "@/assets/icon.svg"
+import { BoardBanner } from "@/components/board/BoardBanner"
+import { PageHeader } from "@/components/page/PageHeader"
 import { Button } from "@/components/ui/button"
 import { openUrl } from "@/lib/fusion-bridge"
-import { Github, ExternalLink } from "lucide-react"
-import IconSvg from "@/assets/icon.svg"
+import type { ModelPayload } from "@/types"
 
-export function AboutPage({ version }: { version: string }) {
+const REPOSITORY = "https://github.com/bradandersonjr/ParametricGuitarFretboardMaker"
+const TITLE = "mb-1.5 text-sm font-bold font-heading wide:mb-2 wide:text-lg"
+const TEXT = "text-sm wide:text-[15px] leading-relaxed text-muted-foreground"
+
+export function AboutPage({ version, payload }: { version: string; payload: ModelPayload | null }) {
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <header className="px-4 py-3 border-b border-border shrink-0">
-        <h1 className="text-sm font-bold tracking-tight font-heading">About</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          About this project and its creator.
-        </p>
-      </header>
-
-      <div className="flex-1 flex flex-col items-center justify-center px-6 gap-6">
-        <div className="flex flex-col items-center gap-3 text-center max-w-xs">
-          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-            <img src={IconSvg} alt="App" className="w-6 h-6 [&_path]:fill-current text-primary" />
+      <PageHeader title="About" description="About this project and its creator." />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <BoardBanner payload={payload}>
+          <div className="flex items-center gap-3 wide:gap-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary wide:size-14">
+              <img src={IconSvg} alt="" className="size-8 brightness-0 invert wide:size-10" />
+            </span>
+            <div>
+              <h2 className="text-base font-bold font-heading leading-tight wide:text-2xl">Parametric Guitar: Fretboard Maker</h2>
+              <p className="mt-1 text-xs text-muted-foreground wide:text-sm">Version {version}</p>
+            </div>
           </div>
-
-          <div>
-            <h2 className="text-sm font-bold font-heading">Parametric Guitar: Fretboard Maker</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Version {version}</p>
-          </div>
-
-          <p className="text-xs text-muted-foreground leading-relaxed">
+          <p className="text-sm wide:text-[15px] leading-relaxed">
             A specialized fretboard design tool for Autodesk Fusion. Design custom
             fretboards with precise control over scale length, fret positions, string
             spacing, and more — with real-time 3D visualization.
           </p>
-
-          <div className="border-t border-border/50 w-full my-1" />
-
-          <div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Part of <button onClick={() => openUrl("https://parametricguitar.com")} className="text-primary font-semibold hover:underline bg-none border-none p-0 cursor-pointer">The Parametric Guitar Project</button>, a living knowledge base dedicated to leveraging Autodesk Fusion for the development of parametric guitars through a modular framework.
+          <div className="flex flex-wrap gap-3">
+            <Button className="wide:h-10 wide:px-8" onClick={() => openUrl(REPOSITORY)}><Github />GitHub</Button>
+            <Button className="wide:h-10 wide:px-8" variant="outline" onClick={() => openUrl(`${REPOSITORY}/releases`)}><ExternalLink />Releases</Button>
+          </div>
+        </BoardBanner>
+        <div className="grid gap-6 p-5 wide:grid-cols-3 wide:gap-10 wide:px-10 wide:py-8 ultrawide:max-w-[2000px]">
+          <section>
+            <h2 className={TITLE}>The Parametric Guitar Project</h2>
+            <p className={TEXT}>
+              Fretboard Maker is part of a living knowledge base dedicated to leveraging Autodesk Fusion
+              for the development of parametric guitars through a modular framework.
             </p>
-          </div>
-
-          <div className="border-t border-border/50 w-full my-1" />
-
-          <div>
-            <p className="text-xs font-semibold font-heading">Built by <button onClick={() => openUrl("https://bradandersonjr.com")} className="text-primary hover:underline bg-none border-none p-0 cursor-pointer">brad anderson jr</button></p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Maker, builder, and open-source enthusiast.
-            </p>
-          </div>
-
-          <div className="flex gap-2 mt-1">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              onClick={() => openUrl("https://github.com/bradandersonjr/ParametricGuitarFretboardMaker")}
-            >
-              <Github size={14} />
-              GitHub
+            <Button variant="outline" className="mt-4" onClick={() => openUrl("https://parametricguitar.com")}>
+              <ExternalLink />parametricguitar.com
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              onClick={() => openUrl("https://github.com/bradandersonjr/ParametricGuitarFretboardMaker/releases")}
-            >
-              <ExternalLink size={14} />
-              Releases
+          </section>
+          <section>
+            <h2 className={TITLE}>Built by brad anderson jr</h2>
+            <p className={TEXT}>Maker, builder, and open-source enthusiast.</p>
+            <Button variant="outline" className="mt-4" onClick={() => openUrl("https://bradandersonjr.com")}>
+              <ExternalLink />bradandersonjr.com
             </Button>
-          </div>
-        </div>
-
-        <div className="text-center max-w-xs">
-          <p className="text-[10px] text-muted-foreground/50 leading-relaxed">
-            React + TypeScript + Tailwind CSS + shadcn/ui
-            <br />
-            Powered by Autodesk Fusion API
-          </p>
+          </section>
+          <section>
+            <h2 className={TITLE}>Made with</h2>
+            <p className={TEXT}>React, TypeScript, Tailwind CSS and shadcn/ui. Powered by the Autodesk Fusion API.</p>
+          </section>
         </div>
       </div>
     </div>

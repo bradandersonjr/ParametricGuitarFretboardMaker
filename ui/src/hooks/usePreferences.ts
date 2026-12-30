@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import type { DrawingStyle } from "@/hooks/useDrawingStyle"
 import { sendToPython, onPythonMessage } from "@/lib/fusion-bridge"
 
 export interface UserPreferences {
@@ -14,6 +15,8 @@ export interface UserPreferences {
   hideUnusedSettings: boolean
   /** If true, draw the fretboard at the top of the Parameters page */
   showPreview: boolean
+  /** How fretboards are drawn, on every page */
+  drawingStyle: DrawingStyle
 }
 
 const DEFAULTS: UserPreferences = {
@@ -23,6 +26,7 @@ const DEFAULTS: UserPreferences = {
   collapsedGroups: [],
   hideUnusedSettings: false,
   showPreview: true,
+  drawingStyle: "detailed",
 }
 
 const STORAGE_KEY = "pgfm_preferences"

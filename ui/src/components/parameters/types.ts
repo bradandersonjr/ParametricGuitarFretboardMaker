@@ -84,6 +84,8 @@ export interface GroupSectionProps {
   validationErrors: Record<string, string>
   editStartValues: Record<string, string>
   errorFilter: Set<string> | null
+  /** The settings of the part picked in the studio view, or null for all */
+  partFilter: Set<string> | null
   pendingParams: PendingParam[]
   categorizedExtras: Parameter[]
   groupSchemas: GroupSchemaRef[]

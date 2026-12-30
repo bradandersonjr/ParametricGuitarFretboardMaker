@@ -8,7 +8,19 @@ import {
 } from "@/components/ui/drawer"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
 import { sendToPython, addMessageHandler, onPythonMessage } from "@/lib/fusion-bridge"
-import type { GroupState } from "@/types"
+import {
+    ACTION_BUTTONS,
+    TOGGLE_ITEMS,
+    countChoices,
+    findItem,
+    flipToggle,
+    pickButtonState,
+    statesWithoutChoices,
+    type ActionButton,
+    type OptionChoices,
+    type ToggleItem,
+} from "@/lib/fretboard-options"
+import type { ModelPayload, OptionStates } from "@/types"
 import {
     Layers,
     ToggleLeft,
@@ -16,100 +28,31 @@ import {
     RefreshCw,
     AlertCircle,
     X,
-    ArrowLeftRight,
-    Zap,
-    Eye,
-    Circle,
 } from "lucide-react"
 
 interface OptionsPanelProps {
     onHeelCurveToggle?: (enabled: boolean) => void
+    /** Whether the fretboard has yet to be imported, so choices are kept for that */
+    isChoosing: boolean
+    /** What the design has, or null until it has reported that */
+    states: OptionStates | null
+    /** The values that would be imported, two of which decide the state of a button */
+    values: ModelPayload | null
+    choices: OptionChoices
+    onChoicesChange: (choices: OptionChoices) => void
 }
-
-// ── Toggle items config ─────────────────────────────────────────────
-//
-// Each entry describes one timeline toggle shown in the Options drawer.
-// Add new toggles here — no other code changes needed.
-
-const TOGGLE_ITEMS = [
-    { name: "Fret Slot Cuts", label: "Fret Slot Cuts", type: "Group" },
-    { name: "Nut Slot", label: "Nut Slot", type: "Group" },
-    { name: "Fret Markers", label: "Fret Markers", type: "Group" },
-    { name: "Heel Curve Fillet", label: "Heel Curve Fillet", type: "Feature" },
-] as const
-
-// ── Action buttons config ─────────────────────────────────────────────────────
-//
-// Each entry describes one button shown in the Options drawer footer area.
-// Add new buttons here — no changes needed elsewhere in this file.
-
-const ACTION_BUTTONS = [
-    {
-        id: "markerStyle",
-        icon: <ArrowLeftRight size={13} />,
-        label: (i: number) => `Markers: ${["Circles", "Offset"][i]}`,
-        fusionAction: "REMAP_HOLE_TO_SELECTION_SET",
-        buildPayload: (nextIndex: number, _currentIndex: number) => ({
-            holeName: "Markers Top - Circles",
-            selectionSetName: ["Markers Top - Circles", "Markers Top - Offset"][nextIndex],
-        }),
-        resultAction: "HOLE_POSITION_RESULT",
-        states: [{ label: "Circles" }, { label: "Offset" }],
-    },
-    {
-        id: "zeroFret",
-        icon: <Zap size={13} />,
-        label: (i: number) => `Zero Fret: ${["Off", "On"][i]}`,
-        fusionAction: "TOGGLE_ZERO_FRET",
-        buildPayload: (nextIndex: number, _currentIndex: number) => ({
-            enabled: nextIndex === 1,
-        }),
-        resultAction: "ZERO_FRET_RESULT",
-        states: [{ label: "Off" }, { label: "On" }],
-    },
-    {
-        id: "blindFrets",
-        icon: <Eye size={13} />,
-        label: (i: number) => `Blind Frets: ${["Off", "On"][i]}`,
-        fusionAction: "TOGGLE_BLIND_FRETS",
-        buildPayload: (nextIndex: number, _currentIndex: number) => ({
-            enabled: nextIndex === 1,
-        }),
-        resultAction: "BLIND_FRETS_RESULT",
-        states: [{ label: "Off" }, { label: "On" }],
-    },
-    {
-        id: "heelCurve",
-        icon: <Circle size={13} />,
-        label: (i: number) => `Heel Curve: ${["Off", "On"][i]}`,
-        fusionAction: "TOGGLE_HEEL_CURVE",
-        buildPayload: (nextIndex: number, _currentIndex: number) => ({
-            enabled: nextIndex === 1,
-        }),
-        resultAction: "HEEL_CURVE_RESULT",
-        states: [{ label: "Off" }, { label: "On" }],
-    },
-] as const
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsPanelProps) {
-    const [groupStates, setGroupStates] = useState<Record<string, boolean>>({})
+export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle, isChoosing, states, values, choices, onChoicesChange }: OptionsPanelProps) {
+    const groups = states?.groups ?? []
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [applyingGroups, setApplyingGroups] = useState<Set<string>>(new Set())
     const [isOpen, setIsOpen] = useState(false)
 
-    // Action button state. The defaults only show until Python reports the
-    // design's real states, or for a button whose state it could not read.
     const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({})
-    const [actionIndex, setActionIndex] = useState<Record<string, number>>(
-        () => Object.fromEntries(ACTION_BUTTONS.map(a => {
-            if (a.id === 'blindFrets') return [a.id, 1]
-            if (a.id === 'heelCurve') return [a.id, 1]
-            return [a.id, 0]
-        }))
-    )
+    const choiceCount = isChoosing ? countChoices(choices) : 0
 
     const handleOpenChange = (open: boolean) => {
         setIsOpen(open)
@@ -136,12 +79,6 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
             try {
                 const data = JSON.parse(dataJson)
                 if (action === "PUSH_GROUP_STATES") {
-                    const map: Record<string, boolean> = {}
-                    for (const g of (data.groups ?? []) as GroupState[]) {
-                        map[g.name] = g.suppressed
-                    }
-                    setGroupStates(map)
-                    setActionIndex(prev => ({ ...prev, ...(data.options ?? {}) }))
                     setLoading(false)
                 } else if (action === "TIMELINE_OPERATION_RESULT") {
                     if (!data.success) {
@@ -176,57 +113,66 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
 
     // ── Handlers ──
 
-    const handleToggle = (item: typeof TOGGLE_ITEMS[number]) => {
-        // Find the actual key in groupStates that matches this timeline item prefix
-        const itemName = item.name
-        const key = Object.keys(groupStates).find(
-            k => k === itemName || k.startsWith(itemName + ':')
-        )
-        if (!key) return
+    const handleToggle = (item: ToggleItem) => {
+        if (isChoosing) {
+            onChoicesChange(flipToggle(choices, item.name))
+            return
+        }
 
-        setApplyingGroups(prev => new Set(prev).add(key))
+        const found = findItem(groups, item.name)
+        if (!found) return
+
+        setApplyingGroups(prev => new Set(prev).add(found.name))
 
         // Determine the new suppression state based on the group being toggled
-        const newSuppressedState = !groupStates[key]
+        const newSuppressedState = !found.suppressed
 
         // When toggling Fret Slot Cuts and Zero Fret is enabled, also toggle Zero Fret Slot Cut with the same state
         const changes: Array<{ name: string; type: string; suppressed: boolean }> = [
-            { name: key, type: item.type, suppressed: newSuppressedState }
+            { name: found.name, type: item.type, suppressed: newSuppressedState }
         ]
 
-        if (itemName === "Fret Slot Cuts" && (actionIndex['zeroFret'] ?? 0) === 1) {
-            const zeroFretSlotCutKey = Object.keys(groupStates).find(
-                k => k === "Zero Fret Slot Cut" || k.startsWith("Zero Fret Slot Cut" + ':')
-            )
-            if (zeroFretSlotCutKey) {
+        if (item.name === "Fret Slot Cuts" && states?.options.zeroFret === 1) {
+            const zeroFretSlotCut = findItem(groups, "Zero Fret Slot Cut")
+            if (zeroFretSlotCut) {
                 changes.push({
-                    name: zeroFretSlotCutKey,
+                    name: zeroFretSlotCut.name,
                     type: "Group",
                     suppressed: newSuppressedState
                 })
-                setApplyingGroups(prev => new Set(prev).add(zeroFretSlotCutKey))
+                setApplyingGroups(prev => new Set(prev).add(zeroFretSlotCut.name))
             }
         }
 
         sendToPython("APPLY_TIMELINE_CHANGES", { changes })
     }
 
-    const handleActionButton = (btn: typeof ACTION_BUTTONS[number]) => {
+    // The template's state shows for a button whose state could not be read
+    const withoutChoices = statesWithoutChoices(values)
+    const buttonIndex = (btn: ActionButton): number =>
+        isChoosing
+            ? choices.buttons[btn.id] ?? withoutChoices[btn.id]
+            : states?.options[btn.id] ?? btn.templateIndex
+
+    const handleActionButton = (btn: ActionButton) => {
+        const nextIndex = (buttonIndex(btn) + 1) % btn.states.length
+        if (isChoosing) {
+            onChoicesChange(pickButtonState(choices, btn, nextIndex))
+            return
+        }
+
         setActionLoading(prev => ({ ...prev, [btn.id]: true }))
-        const currentIndex = actionIndex[btn.id] ?? 0
-        const nextIndex = ((actionIndex[btn.id] ?? 0) + 1) % btn.states.length
         // The label changes when Python reports the new state, not here, so a
         // change that fails leaves the button showing what the design has.
-        sendToPython(btn.fusionAction, btn.buildPayload(nextIndex, currentIndex))
+        sendToPython(btn.fusionAction, btn.buildPayload(nextIndex))
     }
 
     // ── Helpers ──
 
     const resolveGroupState = (groupName: string): { key: string | null; suppressed: boolean } => {
-        const key = Object.keys(groupStates).find(
-            k => k === groupName || k.startsWith(groupName + ':')
-        )
-        return { key: key ?? null, suppressed: key ? groupStates[key] : false }
+        if (isChoosing) return { key: groupName, suppressed: choices.off.includes(groupName) }
+        const found = findItem(groups, groupName)
+        return { key: found?.name ?? null, suppressed: found?.suppressed ?? false }
     }
 
     // ── Render ──
@@ -259,7 +205,9 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
 
             {/* ── Info hint ── */}
             <div className="mx-4 mt-3 shrink-0 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground leading-relaxed">
-                Each change triggers a full parametric recalculation — responses may take a moment.
+                {isChoosing
+                    ? "These are set when you import the fretboard. You can still change them afterwards."
+                    : "Each change triggers a full parametric recalculation — responses may take a moment."}
             </div>
 
             {/* ── Error banner ── */}
@@ -275,7 +223,7 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
 
             {/* ── Toggle list ── */}
             <div className="flex-1 px-3 pt-3 pb-3 space-y-1">
-                {loading && Object.keys(groupStates).length === 0 ? (
+                {!isChoosing && loading && groups.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-16 gap-3">
                         <RefreshCw size={18} className="animate-spin text-muted-foreground/50" />
                         <p className="text-xs text-muted-foreground/60">Loading...</p>
@@ -330,7 +278,7 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
             <div className="px-4 py-2.5 border-t border-border shrink-0 flex flex-col gap-1.5">
                 {ACTION_BUTTONS.map(btn => {
                     const isLoading = actionLoading[btn.id] ?? false
-                    const idx = actionIndex[btn.id] ?? 0
+                    const Icon = btn.icon
                     return (
                         <button
                             key={btn.id}
@@ -343,15 +291,8 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
                                     : "bg-muted hover:bg-accent text-foreground cursor-pointer",
                             ].join(" ")}
                         >
-                            {isLoading ? <RefreshCw size={13} className="animate-spin" /> : btn.icon}
-                            <span>
-                                {(() => {
-                                    const lbl = btn.label(idx)
-                                    const sep = lbl.indexOf(': ')
-                                    if (sep === -1) return lbl
-                                    return <>{lbl.slice(0, sep + 2)}<strong>{lbl.slice(sep + 2)}</strong></>
-                                })()}
-                            </span>
+                            {isLoading ? <RefreshCw size={13} className="animate-spin" /> : <Icon size={13} />}
+                            <span>{btn.label}: <strong>{btn.states[buttonIndex(btn)]}</strong></span>
                         </button>
                     )
                 })}
@@ -367,7 +308,7 @@ export function OptionsPanel({ onHeelCurveToggle: _onHeelCurveToggle }: OptionsP
                         <Button
                             variant="outline"
                             size="sm"
-                            className="gap-2"
+                            className={`gap-2 ${choiceCount > 0 ? "ring-2 ring-amber-400" : ""}`}
                         >
                             <Layers size={14} />
                             <span className="hidden sm:inline">Options</span>

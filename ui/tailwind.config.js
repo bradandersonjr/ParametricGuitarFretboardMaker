@@ -89,5 +89,21 @@ export default {
   		}
   	}
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // Not screens, because Tailwind drops its max-* variants once one isn't a
+    // plain width.
+    ({ addVariant }) => {
+      // Room for two columns, as in the full palette
+      addVariant("medium", "@media (min-width: 600px)")
+      // Room for the studio view. The same width as in useWidePalette.ts.
+      addVariant("wide", "@media (min-width: 800px)")
+      // Across the whole screen, where one column leaves values far from names
+      addVariant("fullwidth", "@media (min-width: 1500px)")
+      addVariant("ultrawide", "@media (min-width: 2800px)")
+      // Too short to keep everything above the settings in view, which takes
+      // less height in the studio view.
+      addVariant("short", "@media (max-width: 799.98px) and (max-height: 760px), (max-height: 600px)")
+    },
+  ],
 }

@@ -13,15 +13,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   follows the values as they are typed, before anything is applied. It shows the
   outline, nut, frets, strings and markers, with the width at the nut and heel
   and the overall length. It is worked out the way the template builds the
-  model, and matches the solid saved in both templates to within 0.005 in. It
+  model, and matches the solid saved in both templates to within 0.0001 in. It
   can be hidden, and stays hidden.
+- **Reports measures the whole fretboard.** The fret table also has the string
+  left to vibrate, string spacing, board width, slot length, fret wire, angle,
+  radius, thickness and the wood left below each slot. New panels list where each
+  nut slot goes, with equal spacing or with even gaps between the strings, where
+  to drill every marker, and the bridge, nut, slots, fret wire, taper, area and
+  volume. Copy report copies all of it for a spreadsheet. The figures were
+  checked against the solid saved in both templates.
+- **The drawings follow the Options panel.** Slots, nut, markers and heel fillet
+  disappear when they are switched off, markers move to the Offset layout, a
+  zero fret pushes the nut back, frets run to the edges without Blind Frets, and
+  the heel is straight without Heel Curve. This works for options picked before
+  importing and for those the design has, on every page with a drawing.
+- **Compact, full and studio palette sizes.** Buttons at the top right resize the
+  open palette. Each one pictures how much of the Fusion window it takes, can be
+  changed by dragging the edges, and is remembered for the next time, as is where
+  the palette is docked.
+- **Studio view.** Studio spreads the palette across the full width of the Fusion
+  window and hides the browser and ViewCube. Leaving it, closing the palette or
+  stopping the add-in brings back what was showing. If Fusion closes first, that
+  happens the next time a design is open. A large fretboard is shown at the top.
+  Clicking the nut, a fret, a marker or the heel lists only the settings of that
+  part, and pointing at a setting lights up what it measures. Next to the
+  settings are an end view, cut at the nut, any fret or the heel, and a close-up
+  of the slot there. They show the radius, thickness and depths, which can't be
+  seen from above. The thickness and radius match the solid saved in both
+  templates to within 0.001 in.
+- **The drawings look like a fretboard.** They have wood, metal frets, pearl
+  markers, a bone nut, and strings at their real thickness. A switch beside them
+  draws them plain instead, as flat shapes, on every page. This is only a
+  drawing: the model does not change.
+- **Pages look the same in every palette size**, and are laid out to use the
+  width of the Studio. Templates pictures each fretboard, all to the same scale
+  and from the shortest scale length to the longest, below a picture of the open
+  design. Reports has the fretboard above its fret table, and pointing at a fret
+  picks it out in both. Share pictures a pasted design before it is imported.
+  Help and the changelog show topics and versions to open from a list.
+- **More room for the settings.** The rows above and around them take less space,
+  so far more settings are in view at once. Long descriptions are cut short, and
+  pointing at one shows all of it.
 - **Ten more built-in presets**, 13 in all: 24.75" and 25" 6-strings, baritone,
   multi-scale 8-string, steel-string acoustic, classical, 5-string, multi-scale
   5-string and short-scale basses, and tenor ukulele. They are based on typical
   published dimensions.
+- **Options can be picked before importing.** The Options button used to appear
+  only once there was a fretboard. Slots, markers, Zero Fret, Blind Frets and
+  Heel Curve can now be chosen first, and Import & Apply sets them along with
+  the parameters. Reset clears them.
+
+### Changed
+
+- A floating palette stays floating when it is closed and opened again. It was
+  docked on the left every time.
+- In a short palette the whole Parameters page scrolls, with the preview kept in
+  view. The fixed part at the top left little room for the settings.
+- Share no longer calls the string encrypted. It is only encoded, so anyone who
+  has it can read the settings.
 
 ### Fixed
 
+- **Turning off Blind Frets blocked Apply.** The option sets Blind Fret to
+  -0.0625 in. When the palette next read the design, it took that for a value
+  out of range and refused to apply anything. The setting is now hidden while
+  the option is off, as Heel Curve Radius already was.
+- Blind Fret and Heel Curve Radius kept showing their old value after a button in
+  the Options panel changed them, until the palette read the design again.
+- **The Parameters page did not fit a narrow palette.** Labels were cut off and
+  the sections ran past the edge.
+- Reports cut off numbers in a narrow palette when set to many decimals. The fret
+  table now scrolls sideways.
 - **Nut to heel end (treble) in Reports was too long in multi-scale.** It used a
   length that the template stores but never uses. The heel is parallel to the
   last fret and starts from the bass edge, so the default fretboard's treble

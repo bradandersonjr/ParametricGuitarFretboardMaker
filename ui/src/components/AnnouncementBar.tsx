@@ -178,8 +178,8 @@ export function AnnouncementBar() {
   const rendered = renderInlineMarkdown(content)
 
   return (
-    <div className="w-full flex justify-center py-2 px-12 bg-background z-50">
-      <div className="w-full flex items-center py-1.5 bg-zinc-950 text-zinc-50 rounded-full shadow-md border border-zinc-800/50 animate-in fade-in slide-in-from-top-1 duration-300 relative">
+    <div className="mx-auto max-w-[820px] pt-1 max-[560px]:px-1 min-[1300px]:pt-0">
+      <div className="w-full flex items-center py-0.5 bg-zinc-950 text-zinc-50 rounded-full shadow-md border border-zinc-800/50 animate-in fade-in slide-in-from-top-1 duration-300 relative">
 
         {/* Left side — same width as right side to keep text centered */}
         <div className="w-[62px] flex items-center justify-end pr-2 shrink-0">

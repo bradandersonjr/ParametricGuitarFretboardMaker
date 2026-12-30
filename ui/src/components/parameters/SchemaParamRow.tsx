@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { Plus, Minus, Pen, Info } from "lucide-react"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
-import { filterNumericInput, isUnused } from "./helpers"
+import { Description } from "./Description"
+import { filterNumericInput, isUnused, settingLabel } from "./helpers"
 import { ParamInfoModal } from "./ParamInfoModal"
 import type { SchemaParamRowProps } from "./types"
 
@@ -27,12 +28,7 @@ export function SchemaParamRow({
   isInitial,
 }: SchemaParamRowProps) {
   const [modalOpen, setModalOpen] = useState(false)
-  const label =
-    scaleMode === "single" && param.name === "ScaleLengthBass"
-      ? "Scale Length"
-      : radiusMode === "straight" && param.name === "NutRadius"
-        ? "Fretboard Radius"
-        : param.label
+  const label = settingLabel(param, scaleMode, radiusMode)
   const note = param.derivedExpression
     ? { text: "Sets Nut Slot Spacing", title: "Nut Length is the width of the fretboard at the nut: Nut Slot Spacing between the strings, plus Margin Nut on each side." }
     : isUnused(param)
@@ -42,7 +38,8 @@ export function SchemaParamRow({
   return (
     <>
       <div
-        className="py-2 rounded-lg hover:bg-muted/20 transition-colors group/row flex items-center"
+        data-setting={param.name}
+        className="py-1 rounded-lg hover:bg-muted/20 transition-colors group/row flex items-center"
       >
         <button
           onClick={() => setModalOpen(true)}
@@ -51,11 +48,11 @@ export function SchemaParamRow({
         >
           <Pen size={14} />
         </button>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div>
             <div className="flex items-center gap-3">
               <label htmlFor={`param-${param.name}`} className="flex-1 min-w-0 cursor-text">
-                <span className="block text-xs font-medium text-foreground mb-0.5">
+                <span className="block text-xs font-medium text-foreground">
                   {label}
                   {param.tooltip && (
                     <Tooltip>
@@ -70,13 +67,13 @@ export function SchemaParamRow({
                   {note && (
                     <span
                       title={note.title}
-                      className="ml-1.5 px-1.5 py-0.5 rounded-full bg-muted text-[10px] text-muted-foreground whitespace-nowrap"
+                      className="ml-1.5 px-1.5 py-0.5 rounded-full bg-muted text-[10px] text-muted-foreground whitespace-nowrap max-[400px]:inline-block max-[400px]:max-w-full max-[400px]:whitespace-normal"
                     >
                       {note.text}
                     </span>
                   )}
                 </span>
-                <span className="block text-xs text-muted-foreground">{param.description}</span>
+                <Description text={param.description} />
               </label>
               <div
                 className="flex items-center justify-center gap-1 shrink-0 w-[130px]"

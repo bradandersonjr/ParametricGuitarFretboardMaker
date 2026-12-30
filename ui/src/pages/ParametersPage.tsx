@@ -9,19 +9,23 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { addMessageHandler, openUrl, sendToPython } from "@/lib/fusion-bridge"
+import { NO_CHOICES, countChoices, optionRequests, type OptionChoices } from "@/lib/fretboard-options"
 import { SHAPE_SETTINGS } from "@/lib/fretboard-shape"
 import { problemReportUrl } from "@/lib/problem-report"
 import { isMetricUnit } from "@/lib/units"
 import { convertLength, extractParamValue } from "@/lib/guitar-math"
 import { isNutLengthInput, nutLengthFor, withNutLength, withSlotSpacing } from "@/lib/nut-length"
 import { EMPTY_RADIUS_SESSION, noteRadii, radiiOnEntering, type RadiusSession } from "@/lib/radius-mode"
-import type { ApplyResult, ModelPayload, ParameterGroup, PendingParam, ReportContext } from "@/types"
+import type { ApplyResult, ModelPayload, OptionStates, ParameterGroup, PendingParam, ReportContext } from "@/types"
 import { X, LayoutGrid, Search, Undo2, Redo2, RefreshCw, RotateCcw, Check, GripVertical, Bug } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { HistoryPopover, IconTooltip } from "@/components/HistoryPopover"
 import { OptionsPanel } from "@/components/OptionsPanel"
 import { usePreferences } from "@/hooks/usePreferences"
+import { useFretboardDrawing } from "@/hooks/useFretboardDrawing"
+import { useWidePalette } from "@/hooks/useWidePalette"
+import { settingsOf, type PartId } from "@/lib/fretboard-parts"
 import {
   DndContext,
   closestCenter,
@@ -41,10 +45,16 @@ import {
 } from "@dnd-kit/sortable"
 
 // Extracted components
+import { DrawingStyleControl } from "@/components/board/DrawingStyleControl"
 import { FretboardPreview } from "@/components/FretboardPreview"
+import { StudioBoard } from "@/components/studio/StudioBoard"
+import { SettingWatcher, StudioProvider } from "@/components/studio/StudioProvider"
+import { StudioSections } from "@/components/studio/StudioSections"
 import {
   expressionsEqual,
   isUnused,
+  settingLabel,
+  settingUnit,
   stripTrailingZeros,
   GroupSection,
   SortableGroupItem,
@@ -60,6 +70,10 @@ export function ParametersPage({
   showImportSuccess,
   onDismissImportSuccess,
   onUnappliedValuesChange,
+  optionStates,
+  isChoosingOptions,
+  optionChoices,
+  onOptionChoicesChange,
 }: {
   payload: ModelPayload | null
   /** The payload plus the values not applied yet, which the preview draws */
@@ -68,6 +82,12 @@ export function ParametersPage({
   onDismissImportSuccess?: () => void
   /** Called with the expression of every value that differs from the payload */
   onUnappliedValuesChange?: (expressions: Record<string, string>) => void
+  /** The options as the design has them, or null until it has reported them */
+  optionStates: OptionStates | null
+  /** Whether options are picked for an import, because there is no fretboard to change yet */
+  isChoosingOptions: boolean
+  optionChoices: OptionChoices
+  onOptionChoicesChange: (choices: OptionChoices) => void
 }) {
   const [displayValues, setDisplayValues] = useState<Record<string, string>>({})
   const [searchQuery, setSearchQuery] = useState("")
@@ -135,13 +155,35 @@ export function ParametersPage({
     updatePrefs({ groupOrder: newOrder })
   }, [sortedGroups, updatePrefs])
 
+  // ── Studio view ─────────────────────────────────────────────────
+  // Drawn by the page, because it is both above and beside the settings
+  const isStudio = useWidePalette()
+  const studio = useFretboardDrawing(isStudio ? current : null, validationErrors)
+  const [pickedPart, setPickedPart] = useState<PartId | null>(null)
+  // A search, and the list of errors, go through every setting
+  const part = isStudio && searchQuery === "" && !showErrorFilter ? pickedPart : null
+  const partFilter = useMemo(() => part && settingsOf(part, radiusMode), [part, radiusMode])
+
+  function handlePartChange(picked: PartId | null) {
+    setPickedPart(picked)
+    setSearchQuery("")
+    setShowErrorFilter(false)
+  }
+
+  function settingText(name: string): string {
+    const param = payload?.groups.flatMap((g) => g.parameters).find((p) => p.name === name)
+    if (!param) return ""
+    return `${settingLabel(param, scaleMode, radiusMode)} ${displayValues[name] ?? ""} ${settingUnit(param, documentUnit)}`.trim()
+  }
+
   const hasUnused = payload?.groups.some((g) => g.parameters.some(isUnused)) ?? false
 
   /** Props for a section that remembers whether it is collapsed */
   function sectionState(id: string) {
     const collapsed = prefs.collapsedGroups
-    // Matches and errors must be visible, so they keep every section open
-    const heldOpen = searchQuery !== "" || showErrorFilter
+    // Matches and errors must be visible, so they keep every section open, as
+    // do the settings of a part picked in the studio view
+    const heldOpen = searchQuery !== "" || showErrorFilter || part !== null
     return {
       open: heldOpen || !collapsed.includes(id),
       onOpenChange: (open: boolean) => {
@@ -331,6 +373,9 @@ export function ParametersPage({
     }
     // Radii and undo steps noted before the change are in the old unit
     if (docUnitChanged) radiusSessionRef.current = EMPTY_RADIUS_SESSION
+    // Like the values, options go back to what the design has. A template or
+    // share string says nothing about them, so loading one leaves them alone.
+    if (!isLoaded) onOptionChoicesChange(NO_CHOICES)
     previousDocUnitRef.current = documentUnit
     setParameterMap(paramMap)
     setDisplayValues(display)
@@ -344,6 +389,24 @@ export function ParametersPage({
     }
   }, [payload, documentUnit])
 
+  // ── Follow the Options panel ───────────────────────────────────
+  // Its Blind Frets and Heel Curve buttons change a setting in the design. The
+  // rest of the payload stays the same, and so does anything typed since.
+  useEffect(() => {
+    if (isInitial || !optionStates) return
+    const changed = Object.entries(optionStates.values).flatMap(([name, centimeters]): [string, string][] => {
+      const value = Number(convertLength(centimeters, "cm", documentUnit).toFixed(6))
+      const known = parseFloat(originalExpressions[name])
+      return Math.abs(value - known) > 1e-5 ? [[name, String(value)]] : []
+    })
+    if (changed.length === 0) return
+    const update = (prev: Record<string, string>) => ({ ...prev, ...Object.fromEntries(changed) })
+    setOriginalExpressions(update)
+    setDisplayValues(update)
+    // Only when the states arrive, so a value typed since isn't replaced
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optionStates])
+
   // ── Validation effect ──────────────────────────────────────────
   useEffect(() => {
     const newErrors: Record<string, string> = {}
@@ -353,6 +416,8 @@ export function ParametersPage({
 
       if (radiusMode === "flat" && (name === "NutRadius" || name === "HeelRadius")) continue
       if (name === "HeelCurveRadius" && (value.includes("10000") || value.includes("254000"))) continue
+      // Blind Frets sets it below 0 to switch it off, which can't be typed
+      if (name === "BlindFret" && parseFloat(value) < 0) continue
 
       const limits = parameterMap[name]
       if (!limits) continue
@@ -431,8 +496,9 @@ export function ParametersPage({
 
   const scaleModeChanged = scaleMode !== originalScaleMode
   const radiusModeChanged = radiusMode !== originalRadiusMode
-  const initialChangeCount = isInitial ? (modifiedCount + (scaleModeChanged ? 1 : 0) + (radiusModeChanged ? 1 : 0)) : 0
-  const hasChanges = modifiedCount > 0 || scaleModeChanged || radiusModeChanged
+  const optionCount = countChoices(optionChoices)
+  const initialChangeCount = isInitial ? (modifiedCount + (scaleModeChanged ? 1 : 0) + (radiusModeChanged ? 1 : 0) + optionCount) : 0
+  const hasChanges = modifiedCount > 0 || scaleModeChanged || radiusModeChanged || optionCount > 0
   const hasPending = pendingParams.length > 0
   const canUndo = historyIndex >= 0
   const canRedo = historyIndex < history.length - 1
@@ -572,6 +638,7 @@ export function ParametersPage({
     setDisplayValues({ ...originalExpressions })
     setScaleMode(originalScaleMode)
     setRadiusMode(originalRadiusMode)
+    onOptionChoicesChange(NO_CHOICES)
     radiusSessionRef.current = EMPTY_RADIUS_SESSION
     setHistory([])
     setHistoryIndex(-1)
@@ -618,19 +685,18 @@ export function ParametersPage({
 
   // ── Render ──────────────────────────────────────────────────────
   return (
+    <StudioProvider>
     <div className="flex flex-col flex-1 min-h-0">
-      {/* Header */}
-      <header className="px-4 py-3 border-b border-border shrink-0">
-        <h1 className="text-sm font-bold tracking-tight font-heading">Parameters</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Track and manage measurements for your guitar.
-        </p>
-      </header>
+      {/* In a short palette everything but the action bar scrolls, with the
+          preview kept at the top. Otherwise only the parameter groups do. */}
+      <div className="contents short:block short:flex-1 short:min-h-0 short:overflow-y-auto">
+      {/* The one page without a visible title, to leave the room to the settings */}
+      <h1 className="sr-only">Parameters</h1>
 
       {/* Scale & Radius mode selectors */}
-      <div className="shrink-0 border-b border-border bg-muted/30">
-        <div className="relative flex items-center justify-center gap-4 py-2.5 px-4">
-          <div className="flex items-center gap-2">
+      <div className="shrink-0 border-y border-border bg-muted/30">
+        <div className="relative flex items-center gap-4 py-1.5 px-4 max-[560px]:items-end max-[560px]:gap-2">
+          <div className="flex items-center gap-2 max-[560px]:flex-1 max-[560px]:min-w-0 max-[560px]:flex-col max-[560px]:items-stretch max-[560px]:gap-1">
             <label className="text-xs font-medium text-muted-foreground whitespace-nowrap">
               Scale Length:
             </label>
@@ -644,7 +710,7 @@ export function ParametersPage({
             >
               <SelectTrigger
                 className={[
-                  "w-[140px] h-8 text-xs",
+                  "w-[140px] max-[560px]:w-full h-8 text-xs",
                   scaleMode !== originalScaleMode ? "ring-2 ring-amber-400 focus:ring-2 focus:ring-amber-400" : "",
                 ].join(" ")}
               >
@@ -657,7 +723,7 @@ export function ParametersPage({
             </Select>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-[560px]:flex-1 max-[560px]:min-w-0 max-[560px]:flex-col max-[560px]:items-stretch max-[560px]:gap-1">
             <label className="text-xs font-medium text-muted-foreground whitespace-nowrap">
               Radius:
             </label>
@@ -683,7 +749,7 @@ export function ParametersPage({
             >
               <SelectTrigger
                 className={[
-                  "w-[120px] h-8 text-xs",
+                  "w-[120px] max-[560px]:w-full h-8 text-xs",
                   radiusMode !== originalRadiusMode ? "ring-2 ring-amber-400 focus:ring-2 focus:ring-amber-400" : "",
                 ].join(" ")}
               >
@@ -697,9 +763,16 @@ export function ParametersPage({
             </Select>
           </div>
 
-          {!isInitial && (
-            <div className="ml-auto">
+          {isStudio && <div className="ml-auto"><DrawingStyleControl /></div>}
+
+          {payload && (
+            <div className="ml-auto wide:ml-0">
               <OptionsPanel
+                isChoosing={isChoosingOptions}
+                states={optionStates}
+                values={current}
+                choices={optionChoices}
+                onChoicesChange={onOptionChoicesChange}
                 onHeelCurveToggle={(enabled: boolean) => {
                   const flatValue = isMetricUnit(documentUnit) ? '254000 mm' : '10000 in'
                   const defaultValue = isMetricUnit(documentUnit) ? '102 mm' : '4 in'
@@ -714,7 +787,16 @@ export function ParametersPage({
         </div>
       </div>
 
-      {current && (
+      {isStudio ? (
+        <StudioBoard
+          drawing={studio.drawing}
+          problem={studio.problem}
+          part={part}
+          onPartChange={handlePartChange}
+          settingText={settingText}
+          settingValue={(name) => current && extractParamValue(current, name)}
+        />
+      ) : current && (
         <FretboardPreview
           payload={current}
           hasInvalidValue={SHAPE_SETTINGS.some((name) => name in validationErrors)}
@@ -723,14 +805,17 @@ export function ParametersPage({
         />
       )}
 
+      {/* The settings, beside the drawings of the studio view */}
+      <div className="contents wide:flex wide:flex-1 wide:min-h-0">
+      <div className="contents wide:flex wide:flex-1 wide:min-w-0 wide:flex-col wide:border-r wide:border-border">
       {/* Search bar and status banners */}
       <div className="shrink-0 border-b border-border">
-        <div className="px-4 py-3">
-          <div className="relative">
+        <div className="px-4 py-2 medium:flex medium:flex-wrap medium:items-center medium:gap-x-4 medium:gap-y-2">
+          <div className="relative medium:min-w-48 medium:flex-1">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search parameters by name, label, or description..."
+              placeholder="Search parameters..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={[
@@ -752,7 +837,7 @@ export function ParametersPage({
             )}
           </div>
           {hasUnused && (
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 medium:mt-0 flex items-center gap-2">
               <Checkbox
                 id="hide-unused-settings"
                 checked={prefs.hideUnusedSettings}
@@ -827,52 +912,55 @@ export function ParametersPage({
             </div>
           </div>
         )}
-
-        {payload && ((isInitial && !dismissedWarnings.has("initial")) || (payload.missing.length > 0 && !dismissedWarnings.has("missing")) || (payload.extra.length > 0 && !dismissedWarnings.has("extra"))) && (
-          <div className="px-4 pb-3 space-y-2">
-            {isInitial && !dismissedWarnings.has("initial") && (
-              <div className="rounded-md border border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 px-3 py-2 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
-                <span>Configure parameters, then click "Import &amp; Apply" to create the model.</span>
-                <button
-                  onClick={() => setDismissedWarnings((prev) => new Set([...prev, "initial"]))}
-                  className="p-0.5 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded transition-colors shrink-0"
-                  title="Dismiss"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            )}
-            {!isInitial && payload.missing.length > 0 && !dismissedWarnings.has("missing") && (
-              <div className="rounded-md border border-yellow-300 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950/40 px-3 py-2 text-xs text-yellow-800 dark:text-yellow-200 flex items-center justify-between gap-2">
-                <span>Missing parameters: {payload.missing.join(", ")}</span>
-                <button
-                  onClick={() => setDismissedWarnings((prev) => new Set([...prev, "missing"]))}
-                  className="p-0.5 hover:bg-yellow-100 dark:hover:bg-yellow-900/40 rounded transition-colors shrink-0"
-                  title="Dismiss"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            )}
-            {!isInitial && payload.extra.length > 0 && !dismissedWarnings.has("extra") && (
-              <div className="rounded-md border border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 px-3 py-2 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
-                <span>Extra parameters (not in schema): {payload.extra.join(", ")}</span>
-                <button
-                  onClick={() => setDismissedWarnings((prev) => new Set([...prev, "extra"]))}
-                  className="p-0.5 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded transition-colors shrink-0"
-                  title="Dismiss"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Parameter groups */}
-      <ScrollArea className="flex-1">
-        <div className="p-4 space-y-3">
+      {/* Radix lays the content out as a table, which won't get narrower than its rows */}
+      <ScrollArea className="flex-1 short:overflow-visible [&>[data-radix-scroll-area-viewport]>div]:!block">
+        <SettingWatcher>
+        <div className="px-4 py-3 space-y-2">
+          {/* Notices about the design */}
+          {payload && ((isInitial && !dismissedWarnings.has("initial")) || (payload.missing.length > 0 && !dismissedWarnings.has("missing")) || (payload.extra.length > 0 && !dismissedWarnings.has("extra"))) && (
+            <div className="space-y-2">
+              {isInitial && !dismissedWarnings.has("initial") && (
+                <div className="rounded-md border border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 px-3 py-2 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
+                  <span>Configure parameters, then click "Import &amp; Apply" to create the model.</span>
+                  <button
+                    onClick={() => setDismissedWarnings((prev) => new Set([...prev, "initial"]))}
+                    className="p-0.5 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded transition-colors shrink-0"
+                    title="Dismiss"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              )}
+              {!isInitial && payload.missing.length > 0 && !dismissedWarnings.has("missing") && (
+                <div className="rounded-md border border-yellow-300 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950/40 px-3 py-2 text-xs text-yellow-800 dark:text-yellow-200 flex items-center justify-between gap-2">
+                  <span>Missing parameters: {payload.missing.join(", ")}</span>
+                  <button
+                    onClick={() => setDismissedWarnings((prev) => new Set([...prev, "missing"]))}
+                    className="p-0.5 hover:bg-yellow-100 dark:hover:bg-yellow-900/40 rounded transition-colors shrink-0"
+                    title="Dismiss"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              )}
+              {!isInitial && payload.extra.length > 0 && !dismissedWarnings.has("extra") && (
+                <div className="rounded-md border border-blue-300 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/40 px-3 py-2 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
+                  <span>Extra parameters (not in schema): {payload.extra.join(", ")}</span>
+                  <button
+                    onClick={() => setDismissedWarnings((prev) => new Set([...prev, "extra"]))}
+                    className="p-0.5 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded transition-colors shrink-0"
+                    title="Dismiss"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {!payload ? (
             <p className="text-sm text-muted-foreground">Loading parameters...</p>
           ) : (
@@ -903,6 +991,7 @@ export function ParametersPage({
                           validationErrors={validationErrors}
                           editStartValues={editStartValues}
                           errorFilter={showErrorFilter ? new Set(Object.keys(validationErrors)) : null}
+                          partFilter={partFilter}
                           pendingParams={pendingParams.filter((p) => p.groupId === group.id)}
                           categorizedExtras={(payload.extraParams ?? []).filter((p) => p.group === group.id)}
                           groupSchemas={payload.groups.map((g) => ({ id: g.id, label: g.label }))}
@@ -937,7 +1026,7 @@ export function ParametersPage({
                 </DragOverlay>
               </DndContext>
 
-              {!isInitial && customCategories.map((cat) => (
+              {!isInitial && !part && customCategories.map((cat) => (
                 <CustomCategorySection
                   key={cat.id}
                   {...sectionState(cat.id)}
@@ -962,7 +1051,7 @@ export function ParametersPage({
                 />
               ))}
 
-              {payload.extraParams && payload.extraParams.some((p) => !p.group) && (
+              {!part && payload.extraParams && payload.extraParams.some((p) => !p.group) && (
                 <UncategorizedSection
                   {...sectionState("uncategorized")}
                   extraParams={payload.extraParams.filter((p) => !p.group)}
@@ -984,11 +1073,20 @@ export function ParametersPage({
             </>
           )}
         </div>
+        </SettingWatcher>
       </ScrollArea>
+      </div>
+      {isStudio && (
+        <aside className="w-[38%] max-w-[480px] fullwidth:w-[42%] fullwidth:max-w-[900px] shrink-0 overflow-y-auto px-4 py-3 short:overflow-visible">
+          <StudioSections drawing={studio.drawing} isCurrent={!studio.problem} part={part} />
+        </aside>
+      )}
+      </div>
+      </div>
 
       {/* Action bar */}
       <TooltipProvider delayDuration={500}>
-        <footer className="flex items-center gap-2 px-3 py-2.5 border-t border-border bg-card shrink-0">
+        <footer className="flex items-center gap-2 px-3 py-1.5 border-t border-border bg-card shrink-0">
           <IconTooltip label="Refresh from Fusion">
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => {
               sendToPython("GET_MODEL_STATE")
@@ -1054,7 +1152,7 @@ export function ParametersPage({
 
                 setHistory([])
                 setHistoryIndex(-1)
-                sendToPython("APPLY_PARAMS", { updates: changedParams, creates })
+                sendToPython("APPLY_PARAMS", { updates: changedParams, creates, options: optionRequests(optionChoices) })
               } else {
                 const changed: Record<string, string> = {}
                 for (const [name, displayVal] of Object.entries(finalDisplayValues)) {
@@ -1121,5 +1219,6 @@ export function ParametersPage({
         </footer>
       </TooltipProvider>
     </div>
+    </StudioProvider>
   )
 }
