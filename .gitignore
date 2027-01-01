@@ -8,9 +8,6 @@ __pycache__/
 ui/node_modules/
 ui/.vite/
 
-# Managed directly on GitHub — never overwrite from local
-ui/src/announcements.md
-
 # Build output is checked in so the add-in works out of the box
 
 # OS

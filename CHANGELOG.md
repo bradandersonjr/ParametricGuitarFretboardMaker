@@ -5,6 +5,15 @@ All notable changes to Parametric Guitar Fretboard Maker will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The announcement at the top could stay out of date until the add-in was
+  restarted. It is now read from GitHub each time the palette opens, and after
+  an update, an announcement saved by the previous version is no longer shown
+  when GitHub can't be reached.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

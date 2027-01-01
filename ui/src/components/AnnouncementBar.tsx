@@ -1,8 +1,10 @@
 import { type ReactNode, useState, useRef, useEffect, useCallback } from "react"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
 import localAnnouncementContent from "@/announcements.md?raw"
-import { openUrl } from "@/lib/fusion-bridge"
+import { onPythonMessage, openUrl } from "@/lib/fusion-bridge"
 import { Button } from "@/components/ui/button"
+
+declare const __APP_VERSION__: string
 
 // GitHub raw content URL
 const GITHUB_ANNOUNCEMENT_URL =
@@ -10,6 +12,17 @@ const GITHUB_ANNOUNCEMENT_URL =
 
 // LocalStorage key for fallback caching
 const CACHE_KEY = "pgfm_announcement_cache"
+
+/** The last text read from GitHub, unless another version of the add-in saved
+ *  it: after an update, the text shipped with the add-in is the newer one. */
+function readCache(): string | null {
+  try {
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null")
+    return cached?.version === __APP_VERSION__ && typeof cached.text === "string" ? cached.text : null
+  } catch {
+    return null // saved as plain text by versions up to 0.4.0
+  }
+}
 
 // Auto-advance interval in milliseconds
 const AUTO_ADVANCE_MS = 10000
@@ -71,8 +84,20 @@ export function AnnouncementBar() {
   const containerRef = useRef<HTMLDivElement>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Fetch announcements from GitHub on every app load
+  // Fetch announcements from GitHub when the page loads and whenever the palette
+  // is shown again: closing the palette only hides it, so the page can stay
+  // loaded for as long as Fusion is open.
   useEffect(() => {
+    let shownText: string | null = null
+
+    const show = (text: string) => {
+      if (text === shownText) return
+      shownText = text
+      setAnnouncements(parseAnnouncements(text))
+      setCurrentIndex(0)
+      setOverflow(0)
+    }
+
     const loadAnnouncement = async () => {
       // Try to fetch fresh from GitHub
       try {
@@ -81,31 +106,27 @@ export function AnnouncementBar() {
 
         const response = await fetch(GITHUB_ANNOUNCEMENT_URL, {
           signal: controller.signal,
+          cache: "no-cache", // ask GitHub, even if the browser has a recent copy
         })
         clearTimeout(timeoutId)
 
         if (response.ok) {
           const text = await response.text()
-          localStorage.setItem(CACHE_KEY, text)
-          setAnnouncements(parseAnnouncements(text))
+          show(text)
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ version: __APP_VERSION__, text }))
           return
         }
       } catch {
         // GitHub fetch failed — fall back below
       }
 
-      // Try cached version first
-      const cachedContent = localStorage.getItem(CACHE_KEY)
-      if (cachedContent) {
-        setAnnouncements(parseAnnouncements(cachedContent))
-        return
-      }
-
-      // Fall back to bundled local version
-      setAnnouncements(parseAnnouncements(localAnnouncementContent))
+      // Keep what is already on screen; otherwise the last copy from GitHub,
+      // then the one shipped with the add-in
+      if (shownText === null) show(readCache() ?? localAnnouncementContent)
     }
 
     loadAnnouncement()
+    return onPythonMessage("PALETTE_RESHOWN", loadAnnouncement)
   }, [])
 
   const total = announcements.length
