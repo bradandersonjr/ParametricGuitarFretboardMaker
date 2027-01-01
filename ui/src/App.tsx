@@ -117,7 +117,7 @@ function App() {
               </div>
               {/* On a line of its own, unless there is room between the two */}
               <div className="col-span-2 min-[1300px]:col-span-1 min-[1300px]:col-start-2 min-[1300px]:row-start-1">
-                <AnnouncementBar />
+                <AnnouncementBar onOpenChangelog={() => setActivePage("changelog")} />
               </div>
             </div>
 

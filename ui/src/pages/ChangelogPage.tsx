@@ -13,8 +13,18 @@ interface Release {
 /** Newest first */
 const RELEASES: Release[] = [
   {
-    version: "v0.4.0",
+    version: "v0.4.1",
     date: "Current",
+    summary: "The announcement at the top stays up to date, and its version opens this page",
+    changes: [
+      "The version in the announcement opens this page, or GitHub if it is newer than the one you have",
+      "Fixed: the announcement could stay out of date until the add-in was restarted",
+      "Fixed: after an update, an announcement from the previous version could show when GitHub couldn't be reached",
+    ],
+  },
+  {
+    version: "v0.4.0",
+    date: "2026-12-30",
     summary: "Live preview, Studio view, full measurements in Reports, and ten more presets",
     changes: [
       "A drawing of the fretboard follows the values as you type, before you apply them",

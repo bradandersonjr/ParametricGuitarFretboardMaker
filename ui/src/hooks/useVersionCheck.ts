@@ -62,7 +62,7 @@ export function useVersionCheck(currentVersion: string): VersionInfo {
 }
 
 // Compare two semantic versions
-function isVersionOutdated(current: string, latest: string): boolean {
+export function isVersionOutdated(current: string, latest: string): boolean {
   const parseCurrent = current.split(".").map(Number)
   const parseLatest = latest.split(".").map(Number)
 

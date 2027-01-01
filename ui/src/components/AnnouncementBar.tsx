@@ -1,6 +1,7 @@
 import { type ReactNode, useState, useRef, useEffect, useCallback } from "react"
 import { X, ChevronLeft, ChevronRight } from "lucide-react"
 import localAnnouncementContent from "@/announcements.md?raw"
+import { GITHUB_REPO_URL, isVersionOutdated } from "@/hooks/useVersionCheck"
 import { onPythonMessage, openUrl } from "@/lib/fusion-bridge"
 import { Button } from "@/components/ui/button"
 
@@ -36,8 +37,15 @@ function parseAnnouncements(raw: string): string[] {
     .filter((line) => line.length > 0)
 }
 
+/** Whether a link is to the release of a version that the Changelog page covers:
+ *  the installed one or an older one. A newer one is only on GitHub. */
+function isInChangelog(url: string): boolean {
+  const releasePage = `${GITHUB_REPO_URL}/tag/v`
+  return url.startsWith(releasePage) && !isVersionOutdated(__APP_VERSION__, url.slice(releasePage.length))
+}
+
 /** Parse inline markdown (links, bold, italic) into React elements. */
-function renderInlineMarkdown(text: string) {
+function renderInlineMarkdown(text: string, onOpenChangelog: () => void) {
   const pattern = /\[([^\]]+)\]\(([^)]+)\)|\*\*(.+?)\*\*|\*(.+?)\*/g
   const parts: ReactNode[] = []
   let lastIndex = 0
@@ -53,7 +61,7 @@ function renderInlineMarkdown(text: string) {
       parts.push(
         <button
           key={match.index}
-          onClick={() => openUrl(url)}
+          onClick={() => isInChangelog(url) ? onOpenChangelog() : openUrl(url)}
           className="underline underline-offset-2 hover:text-white/80 bg-none border-none p-0 cursor-pointer font-semibold mx-1"
         >
           {match[1]}
@@ -75,7 +83,7 @@ function renderInlineMarkdown(text: string) {
   return parts
 }
 
-export function AnnouncementBar() {
+export function AnnouncementBar({ onOpenChangelog }: { onOpenChangelog: () => void }) {
   const [dismissed, setDismissed] = useState(false)
   const [announcements, setAnnouncements] = useState<string[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -196,7 +204,7 @@ export function AnnouncementBar() {
     "--marquee-duration": `${duration}s`,
   } as React.CSSProperties : {}
 
-  const rendered = renderInlineMarkdown(content)
+  const rendered = renderInlineMarkdown(content, onOpenChangelog)
 
   return (
     <div className="mx-auto max-w-[820px] pt-1 max-[560px]:px-1 min-[1300px]:pt-0">
