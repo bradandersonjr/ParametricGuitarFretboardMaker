@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nickel otherwise. It is saved in the design when you apply, and in templates
   and share strings. The model does not change.
 
+### Changed
+
+- The sidebar opens with its names showing in the Studio view. Full still shows
+  only the icons, and Compact hides it.
+
 ### Fixed
 
 - The detailed drawings showed the wound strings of every instrument in bronze.
@@ -23,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The detailed drawings showed some plain third strings as wound.
 - The sidebar's icons disappeared from the Full palette when it was made slightly
   narrower. They now stay until it is under 600 px wide.
+- The notice shown at startup had square corners in the same narrower palette.
 
 ## [0.4.1] - 2026-12-31
 

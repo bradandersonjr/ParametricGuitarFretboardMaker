@@ -17,6 +17,7 @@ import { useVersionCheck } from "@/hooks/useVersionCheck"
 import { useFusionTheme } from "@/hooks/useFusionTheme"
 import { DrawingStyleContext, type DrawingStyle } from "@/hooks/useDrawingStyle"
 import { usePreferences } from "@/hooks/usePreferences"
+import { useRoomForSidebar } from "@/hooks/useWidePalette"
 import { ParametersPage } from "@/pages/ParametersPage"
 import { ReportsPage } from "@/pages/ReportsPage"
 import { ChangelogPage } from "@/pages/ChangelogPage"
@@ -91,10 +92,18 @@ function App() {
     setDismissedThisSession(true)
   }, [])
 
+  // Studio has room for the names beside the icons. Each size keeps its own. In
+  // the compact palette the sidebar is a drawer, which starts closed.
+  const sidebarSize = useRoomForSidebar() ? "studio" : "full"
+  const [sidebarOpen, setSidebarOpen] = useState({ full: false, studio: true })
+
   return (
     <ErrorBoundary>
       <DrawingStyleContext value={drawings}>
-      <SidebarProvider defaultOpen={false}>
+      <SidebarProvider
+        open={sidebarOpen[sidebarSize]}
+        onOpenChange={(open) => setSidebarOpen((sizes) => ({ ...sizes, [sidebarSize]: open }))}
+      >
         {showBetaDisclaimer && (
           <BetaDisclaimer onAccept={handleDisclaimerAccept} />
         )}
