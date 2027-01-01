@@ -5,6 +5,7 @@
     "description_metric": "Fan-fret 5-string bass: 939.80 mm bass / 863.60 mm treble, 24 frets, neutral fret 7",
     "createdAt": "2026-12-30",
     "schemaVersion": "0.3.1",
+    "stringType": "nickel",
     "parameters": {
         "FretCount": "24",
         "StringCount": "5",

@@ -130,7 +130,7 @@ export function TemplateGallery({ current, presets, userTemplates, loadingId, ca
       .map((template): Entry => ({
         template,
         // From the current design, whose options stay as they are when one is loaded
-        board: current && buildBoardPicture(payloadWith(current, template.parameters)),
+        board: current && buildBoardPicture(payloadWith(current, template)),
       }))
       .sort(byScale)
   ), [current, presets, userTemplates])

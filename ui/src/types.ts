@@ -51,6 +51,8 @@ export interface ModelPayload {
   hasFingerprint?: boolean
   documentUnit?: string
   rememberedRadii?: RememberedRadii
+  /** See lib/string-type.ts. Missing for a design or template from before it could be picked. */
+  stringType?: string
   /** Sent with a live design only */
   optionStates?: OptionStates
   /** Added in the palette, for the drawings. Without it they show the template's options. */
@@ -64,6 +66,7 @@ export interface GuitarTemplate {
   createdAt: string
   schemaVersion: string
   readonly: boolean
+  stringType?: string
   parameters: Record<string, string>
 }
 

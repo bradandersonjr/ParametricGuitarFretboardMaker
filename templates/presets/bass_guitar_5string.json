@@ -5,6 +5,7 @@
     "description_metric": "863.60 mm long-scale 5-string bass guitar, 21 frets",
     "createdAt": "2026-12-30",
     "schemaVersion": "0.3.1",
+    "stringType": "nickel",
     "parameters": {
         "FretCount": "21",
         "StringCount": "5",

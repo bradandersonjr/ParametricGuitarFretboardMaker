@@ -5,6 +5,7 @@
     "description_metric": "650.00 mm nylon-string classical, 19 frets, flat fretboard",
     "createdAt": "2026-12-30",
     "schemaVersion": "0.3.1",
+    "stringType": "nylon",
     "parameters": {
         "FretCount": "19",
         "StringCount": "6",

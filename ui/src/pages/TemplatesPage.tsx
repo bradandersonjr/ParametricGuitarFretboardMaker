@@ -88,6 +88,7 @@ export function TemplatesPage({ payload, current, templateList, onTemplateLoaded
       name: saveName.trim(),
       description: saveDesc.trim(),
       schemaVersion: payload?.schemaVersion ?? "0.3.1",
+      stringType: current?.stringType,
       parameters,
       replaceId: sameName?.id,
     })

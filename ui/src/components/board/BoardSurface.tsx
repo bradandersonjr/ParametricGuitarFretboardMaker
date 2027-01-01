@@ -1,22 +1,25 @@
 import { useId, type ReactNode } from "react"
 import { useDrawingStyle } from "@/hooks/useDrawingStyle"
 import { fretSlots, type FretboardShape, type Point } from "@/lib/fretboard-shape"
+import type { DrawnString, StringFinish } from "@/lib/string-type"
 
 // The materials are the same in every theme, as they would be on a bench. The
 // model has no wood or strings; they are only drawn.
 const ROSEWOOD = { edge: "#38211a", side: "#573527", middle: "#6f4735" }
 const GRAIN = { dark: "#22110b", light: "#a06f54" }
 const FRET = { shade: "#75777a", metal: "#b4b7b9", shine: "#eeece6" }
-const STEEL = "#dfe2e4"
-const BRONZE = "#cfa877"
-
-/** Strings thicker than this share of the nut's width are drawn as wound */
-const WOUND_SHARE = 0.011
+/** Steel is a plain string. Silver is a winding, of nickel or silver-plated. */
+const STRINGS: Record<StringFinish, { color: string; opacity?: number }> = {
+  steel: { color: "#dfe2e4" },
+  silver: { color: "#bcc0c3" },
+  bronze: { color: "#cfa877" },
+  nylon: { color: "#fbf5e6", opacity: 0.84 },
+}
 
 interface BoardSurfaceProps {
   shape: FretboardShape
   /** The first is string 1, the thinnest */
-  gauges: number[]
+  strings: DrawnString[]
   crownWidth: number
   /** Pixels per document unit */
   scale: number
@@ -64,7 +67,7 @@ function PlainBoard(props: BoardSurfaceProps) {
 
 /** As it looks when built. */
 function DetailedBoard(props: BoardSurfaceProps) {
-  const { shape, gauges, crownWidth, scale, toX, toY, children } = props
+  const { shape, strings, crownWidth, scale, toX, toY, children } = props
   const id = useId()
   const ref = (name: string) => `url(#${id}${name})`
   const open = pathMaker(props)
@@ -124,12 +127,13 @@ function DetailedBoard(props: BoardSurfaceProps) {
         <path d={frets} stroke={FRET.shine} strokeWidth={crown * 0.3} />
         {shape.nut.length > 0 && <path d={`${open(shape.nut)}Z`} fill={ref("bone")} />}
         {shape.strings.map((string, i) => {
-          const gauge = gauges[shape.strings.length - 1 - i] ?? 0
+          const { gauge, finish } = strings[shape.strings.length - 1 - i]
+          const { color, opacity } = STRINGS[finish]
           const width = Math.max(gauge * scale, 0.55)
           return (
             <g key={i} strokeWidth={width}>
               <path d={open(string, 0, 0.8 + width * 0.5)} stroke="#000" strokeOpacity="0.35" />
-              <path d={open(string)} stroke={gauge > shape.nutWidth * WOUND_SHARE ? BRONZE : STEEL} />
+              <path d={open(string)} stroke={color} strokeOpacity={opacity} />
             </g>
           )
         })}

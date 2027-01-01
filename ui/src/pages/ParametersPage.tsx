@@ -26,6 +26,7 @@ import { usePreferences } from "@/hooks/usePreferences"
 import { useFretboardDrawing } from "@/hooks/useFretboardDrawing"
 import { useWidePalette } from "@/hooks/useWidePalette"
 import { settingsOf, type PartId } from "@/lib/fretboard-parts"
+import { readStringType, shownStringType, type StringType } from "@/lib/string-type"
 import {
   DndContext,
   closestCenter,
@@ -47,6 +48,7 @@ import {
 // Extracted components
 import { DrawingStyleControl } from "@/components/board/DrawingStyleControl"
 import { FretboardPreview } from "@/components/FretboardPreview"
+import { StringTypeSelect } from "@/components/StringTypeSelect"
 import { StudioBoard } from "@/components/studio/StudioBoard"
 import { SettingWatcher, StudioProvider } from "@/components/studio/StudioProvider"
 import { StudioSections } from "@/components/studio/StudioSections"
@@ -74,6 +76,8 @@ export function ParametersPage({
   isChoosingOptions,
   optionChoices,
   onOptionChoicesChange,
+  stringType,
+  onStringTypeChange,
 }: {
   payload: ModelPayload | null
   /** The payload plus the values not applied yet, which the preview draws */
@@ -88,6 +92,10 @@ export function ParametersPage({
   isChoosingOptions: boolean
   optionChoices: OptionChoices
   onOptionChoicesChange: (choices: OptionChoices) => void
+  /** Only changes the drawings, but is applied to the design to be saved in it */
+  stringType: StringType
+  /** Called with null to go back to what came with the payload */
+  onStringTypeChange: (type: StringType | null) => void
 }) {
   const [displayValues, setDisplayValues] = useState<Record<string, string>>({})
   const [searchQuery, setSearchQuery] = useState("")
@@ -102,6 +110,7 @@ export function ParametersPage({
   const [originalScaleMode, setOriginalScaleMode] = useState<"single" | "multi">("single")
   const [radiusMode, setRadiusMode] = useState<"compound" | "straight" | "flat">("compound")
   const [originalRadiusMode, setOriginalRadiusMode] = useState<"compound" | "straight" | "flat">("compound")
+  const [originalStringType, setOriginalStringType] = useState<StringType>("auto")
   const [baselineSet, setBaselineSet] = useState(false)
   const [editStartValues, setEditStartValues] = useState<Record<string, string>>({})
   const [showErrorFilter, setShowErrorFilter] = useState(false)
@@ -356,6 +365,7 @@ export function ParametersPage({
       setOriginalExpressions(baseline)
       setOriginalScaleMode(derivedScaleMode)
       setOriginalRadiusMode(derivedRadiusMode)
+      setOriginalStringType(readStringType(payload.stringType))
       setBaselineSet(true)
       // Only clear cache when baseline is compound (nothing to restore).
       // When baseline is flat/straight, keep the cache so switching back
@@ -376,6 +386,7 @@ export function ParametersPage({
     // Like the values, options go back to what the design has. A template or
     // share string says nothing about them, so loading one leaves them alone.
     if (!isLoaded) onOptionChoicesChange(NO_CHOICES)
+    onStringTypeChange(null)
     previousDocUnitRef.current = documentUnit
     setParameterMap(paramMap)
     setDisplayValues(display)
@@ -496,9 +507,11 @@ export function ParametersPage({
 
   const scaleModeChanged = scaleMode !== originalScaleMode
   const radiusModeChanged = radiusMode !== originalRadiusMode
+  const stringTypeChanged = stringType !== originalStringType
   const optionCount = countChoices(optionChoices)
-  const initialChangeCount = isInitial ? (modifiedCount + (scaleModeChanged ? 1 : 0) + (radiusModeChanged ? 1 : 0) + optionCount) : 0
-  const hasChanges = modifiedCount > 0 || scaleModeChanged || radiusModeChanged || optionCount > 0
+  const initialChangeCount = isInitial ? (modifiedCount + (scaleModeChanged ? 1 : 0) + (radiusModeChanged ? 1 : 0) + (stringTypeChanged ? 1 : 0) + optionCount) : 0
+  const liveChangeCount = modifiedCount + (stringTypeChanged ? 1 : 0) + pendingParams.length
+  const hasChanges = modifiedCount > 0 || scaleModeChanged || radiusModeChanged || stringTypeChanged || optionCount > 0
   const hasPending = pendingParams.length > 0
   const canUndo = historyIndex >= 0
   const canRedo = historyIndex < history.length - 1
@@ -638,6 +651,7 @@ export function ParametersPage({
     setDisplayValues({ ...originalExpressions })
     setScaleMode(originalScaleMode)
     setRadiusMode(originalRadiusMode)
+    onStringTypeChange(originalStringType)
     onOptionChoicesChange(NO_CHOICES)
     radiusSessionRef.current = EMPTY_RADIUS_SESSION
     setHistory([])
@@ -695,7 +709,7 @@ export function ParametersPage({
 
       {/* Scale & Radius mode selectors */}
       <div className="shrink-0 border-y border-border bg-muted/30">
-        <div className="relative flex items-center gap-4 py-1.5 px-4 max-[560px]:items-end max-[560px]:gap-2">
+        <div className="relative flex items-center gap-4 py-1.5 px-4 wide:flex-wrap wide:gap-y-1.5 max-[560px]:items-end max-[560px]:gap-2">
           <div className="flex items-center gap-2 max-[560px]:flex-1 max-[560px]:min-w-0 max-[560px]:flex-col max-[560px]:items-stretch max-[560px]:gap-1">
             <label className="text-xs font-medium text-muted-foreground whitespace-nowrap">
               Scale Length:
@@ -762,6 +776,16 @@ export function ParametersPage({
               </SelectContent>
             </Select>
           </div>
+
+          {/* The smaller palettes have no room for it. They still draw the strings picked. */}
+          {isStudio && current && (
+            <StringTypeSelect
+              value={stringType}
+              shown={shownStringType(current)}
+              isChanged={stringTypeChanged}
+              onChange={onStringTypeChange}
+            />
+          )}
 
           {isStudio && <div className="ml-auto"><DrawingStyleControl /></div>}
 
@@ -1152,7 +1176,7 @@ export function ParametersPage({
 
                 setHistory([])
                 setHistoryIndex(-1)
-                sendToPython("APPLY_PARAMS", { updates: changedParams, creates, options: optionRequests(optionChoices) })
+                sendToPython("APPLY_PARAMS", { updates: changedParams, creates, options: optionRequests(optionChoices), stringType })
               } else {
                 const changed: Record<string, string> = {}
                 for (const [name, displayVal] of Object.entries(finalDisplayValues)) {
@@ -1164,8 +1188,13 @@ export function ParametersPage({
                 }
                 // Sent for a mode change even with nothing else to apply:
                 // the add-in answers with the design's new values.
-                if (Object.keys(changed).length > 0 || creates.length > 0 || radiusModeChanged) {
-                  sendToPython("APPLY_PARAMS", { updates: changed, creates, ...(radiusModeChanged ? { radiusMode } : {}) })
+                if (Object.keys(changed).length > 0 || creates.length > 0 || radiusModeChanged || stringTypeChanged) {
+                  sendToPython("APPLY_PARAMS", {
+                    updates: changed,
+                    creates,
+                    ...(radiusModeChanged ? { radiusMode } : {}),
+                    ...(stringTypeChanged ? { stringType } : {}),
+                  })
                 }
               }
             }}
@@ -1177,7 +1206,7 @@ export function ParametersPage({
                   ? `Import & Apply ${initialChangeCount} change${initialChangeCount !== 1 ? "s" : ""}`
                   : "Quick-Load Default"
                 : hasChanges || hasPending
-                  ? `Apply ${modifiedCount + pendingParams.length} change${(modifiedCount + pendingParams.length) !== 1 ? "s" : ""}${hasPending ? ` (${pendingParams.length} new)` : ""}`
+                  ? `Apply ${liveChangeCount} change${liveChangeCount !== 1 ? "s" : ""}${hasPending ? ` (${pendingParams.length} new)` : ""}`
                   : "Apply to Model"}
           </Button>
 

@@ -89,7 +89,7 @@ export function BoardDrawing({ drawing, width, part, onPick, settingText, settin
   const open = (points: Point[]) => `M${points.map((p) => `${toX(p.x).toFixed(2)} ${toY(p.y).toFixed(2)}`).join("L")}`
   const closed = (points: Point[]) => `${open(points)}Z`
 
-  const strings = shape.strings.map(open).join("")
+  const stringLines = shape.strings.map(open).join("")
   const areas: { part: PartId; station: number; title: string; points: Point[] }[] = [
     { part: "nut", station: 0, title: "Nut", points: nutArea(shape) },
     ...fretNumbers.map((number) => {
@@ -118,13 +118,13 @@ export function BoardDrawing({ drawing, width, part, onPick, settingText, settin
     >
       <BoardSurface
         shape={shape}
-        gauges={profile?.gauges ?? []}
+        strings={drawing.strings}
         crownWidth={profile?.crown.width ?? shape.nutWidth * USUAL_CROWN_SHARE}
         scale={scale}
         toX={toX}
         toY={toY}
       >
-        {part === "strings" && <path d={strings} strokeWidth={2} className={colors.litLine} />}
+        {part === "strings" && <path d={stringLines} strokeWidth={2} className={colors.litLine} />}
 
         {areas.map((area) => {
           const isPicked = part === area.part && (part !== "frets" || station === area.station)

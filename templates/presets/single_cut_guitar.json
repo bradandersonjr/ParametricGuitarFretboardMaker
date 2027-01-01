@@ -5,6 +5,7 @@
     "description_metric": "628.65 mm single-scale, 22-fret set-neck style electric guitar",
     "createdAt": "2026-12-30",
     "schemaVersion": "0.3.1",
+    "stringType": "nickel",
     "parameters": {
         "FretCount": "22",
         "StringCount": "6",

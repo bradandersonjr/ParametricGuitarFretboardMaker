@@ -52,7 +52,7 @@ export function ShareView({
 }) {
   const own = useMemo(() => (canExport && current ? buildBoardPicture(current) : null), [canExport, current])
   const incoming = useMemo(
-    () => (current && imported ? buildBoardPicture(payloadWith(current, imported.parameters)) : null),
+    () => (current && imported ? buildBoardPicture(payloadWith(current, imported)) : null),
     [current, imported],
   )
   const panel = "flex flex-col wide:min-h-[430px]"

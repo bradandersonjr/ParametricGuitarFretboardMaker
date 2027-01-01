@@ -5,6 +5,7 @@
     "description_metric": "762.00 mm short-scale 4-string bass guitar, 19 frets",
     "createdAt": "2026-12-30",
     "schemaVersion": "0.3.1",
+    "stringType": "nickel",
     "parameters": {
         "FretCount": "19",
         "StringCount": "4",

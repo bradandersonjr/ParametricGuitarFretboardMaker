@@ -23,6 +23,7 @@ from ...lib import palette_window
 from ...lib import studio_layout
 from ...lib import work_status
 from ...lib import problem_report
+from ...lib import string_type
 from ...lib import user_data
 from ...lib.deferred_ops import make_deferred_op
 
@@ -748,6 +749,7 @@ def _scan_template_dir(directory, is_readonly, is_metric, schema_version):
             'createdAt': data.get('createdAt', ''),
             'schemaVersion': data.get('schemaVersion', schema_version),
             'readonly': is_readonly,
+            'stringType': data.get('stringType'),
             'parameters': data.get('parameters', {}),
         })
     return templates
@@ -822,6 +824,7 @@ def _on_save_template(data_json):
         'description': data.get('description', ''),
         'createdAt': str(date.today()),
         'schemaVersion': data.get('schemaVersion', '0.3.0'),
+        'stringType': data.get('stringType', 'auto'),
         'parameters': data.get('parameters', {}),
     }
 
@@ -880,7 +883,7 @@ def _on_delete_template(data_json):
 # Template loading / importing
 # ═══════════════════════════════════════════════════════════════════
 
-def _build_template_payload(parameters: dict, mode: str, template_name: str = ''):
+def _build_template_payload(parameters: dict, mode: str, template_name: str = '', strings=None):
     """Build a model-state payload from schema defaults merged with parameter overrides."""
     schema = parameter_bridge.load_schema()
     if schema is None:
@@ -946,6 +949,7 @@ def _build_template_payload(parameters: dict, mode: str, template_name: str = ''
         'extra': [],
         'mode': mode,
         'templateName': template_name,
+        'stringType': strings,
         'documentUnit': doc_unit,
         'fingerprint': fingerprint,
         'hasFingerprint': bool(fingerprint),
@@ -979,7 +983,8 @@ def _on_load_template(data_json):
         return
 
     parameters = template.get('parameters', {})
-    payload = _build_template_payload(parameters, mode='template', template_name=template.get('name', ''))
+    payload = _build_template_payload(parameters, mode='template', template_name=template.get('name', ''),
+                                      strings=template.get('stringType'))
     if payload is None:
         return
 
@@ -1004,7 +1009,7 @@ def _on_import_share(data_json):
                   adsk.core.LogLevels.WarningLogLevel)
         return
 
-    payload = _build_template_payload(parameters, mode='imported')
+    payload = _build_template_payload(parameters, mode='imported', strings=data.get('stringType'))
     if payload is None:
         return
 
@@ -1210,6 +1215,8 @@ def _apply_pending(pending: dict) -> dict:
     result = parameter_bridge.apply_parameters(design, param_values, creates=creates)
     # After the parameters: turning Heel Curve off remembers the radius to go back to.
     result['errors'] += _apply_options(design, pending.get('options') or [])
+    if pending.get('stringType'):
+        string_type.save(design, pending['stringType'])
     return result
 
 

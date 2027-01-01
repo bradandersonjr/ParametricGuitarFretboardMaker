@@ -56,6 +56,10 @@ const TOPICS: Topic[] = [
           <p>A drawing of the fretboard from above that follows the values as you type, before you apply them. It lies as in Fusion's Top view, with the nut on the right and the bass side up. Detailed draws it in wood, metal and pearl, and Plain as flat shapes. That goes for every page, and neither changes the model. It also follows the Options panel, both what you pick before importing and what the design has afterwards. Click its title to hide it.</p>
         </div>
         <div>
+          <p className="font-medium text-foreground mb-1 wide:text-base wide:font-semibold">Strings</p>
+          <p>A dropdown in the Studio view that picks the strings in the Detailed drawings: nickel for electric guitars and basses, bronze for acoustics, or nylon for classical guitars and ukuleles. The other palette sizes draw the same strings. Auto recognizes nylon from the gauges and scale length, and draws nickel otherwise, because an acoustic set can have the same gauges as an electric one. The model has no strings, so it doesn't change, but your choice is saved in the design when you click Apply. Templates and share strings include it too.</p>
+        </div>
+        <div>
           <p className="font-medium text-foreground mb-1 wide:text-base wide:font-semibold">Studio View</p>
           <p>Studio spreads the palette across the full width of the Fusion window and hides the browser and ViewCube. Choosing another size or closing the palette puts them back, along with the palette. Drag the bottom edge to see more of the model. </p>
           <p className="mt-2">A large fretboard is shown above the settings. Click the nut, a fret, a marker or the heel to list only its settings, or use the buttons below the drawing, where All brings back the rest. Point at a setting to see what it measures. Beside the settings, the end view cuts the board at the nut, a fret or the heel, following the pointer or the slider, and the close-up shows the slot there. The strings and the dashed frets and nut are not part of the model.</p>

@@ -1,6 +1,8 @@
 export interface SharedDesign {
   /** The version of the add-in that made the string */
   version: string
+  /** Missing from a string made before it could be picked */
+  stringType?: string
   parameters: Record<string, string>
 }
 
@@ -10,8 +12,8 @@ export function decodeShareString(text: string): SharedDesign | null {
   const prefix = trimmed.match(/^pgfm_v([\d.]+)_/)
   if (!prefix) return null
   try {
-    const { parameters } = JSON.parse(atob(trimmed.substring(prefix[0].length)))
-    return parameters && typeof parameters === "object" ? { version: prefix[1], parameters } : null
+    const { parameters, stringType } = JSON.parse(atob(trimmed.substring(prefix[0].length)))
+    return parameters && typeof parameters === "object" ? { version: prefix[1], stringType, parameters } : null
   } catch {
     return null
   }

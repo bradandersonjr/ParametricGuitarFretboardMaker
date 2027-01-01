@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { buildFretboardProfile, PROFILE_SETTINGS, type FretboardProfile } from "@/lib/fretboard-profile"
 import { buildFretboardShape, SHAPE_SETTINGS, type FretboardShape } from "@/lib/fretboard-shape"
 import { buildGuitarReport, type FretPosition } from "@/lib/guitar-math"
+import { drawnStrings, type DrawnString } from "@/lib/string-type"
 import type { ModelPayload } from "@/types"
 
 export interface FretboardDrawing {
@@ -10,6 +11,8 @@ export interface FretboardDrawing {
   profile: FretboardProfile | null
   /** The first is fret 1 */
   fretPositions: FretPosition[]
+  /** The first is string 1, the thinnest */
+  strings: DrawnString[]
   unit: string
 }
 
@@ -26,6 +29,7 @@ export function useFretboardDrawing(payload: ModelPayload | null, validationErro
       shape,
       profile: buildFretboardProfile(payload, shape),
       fretPositions: buildGuitarReport(payload).fretPositions,
+      strings: drawnStrings(payload, shape.strings.length),
       unit: payload.documentUnit ?? "in",
     }
   }, [payload, hasInvalidValue])

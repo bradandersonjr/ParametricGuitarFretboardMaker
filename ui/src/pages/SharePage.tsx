@@ -77,6 +77,7 @@ export function SharePage({ payload, current, version, onImportLoaded }: SharePa
             const shareData = {
                 version: current.schemaVersion,
                 templateVersion: current.templateVersion,
+                stringType: current.stringType,
                 parameters: parameterData,
                 timestamp: new Date().toISOString(),
             }
@@ -113,14 +114,14 @@ export function SharePage({ payload, current, version, onImportLoaded }: SharePa
             return
         }
 
-        proceedWithImport(imported.parameters)
+        proceedWithImport(imported)
     }
 
     // Proceed with import after version check
-    const proceedWithImport = (parameters: Record<string, string>) => {
+    const proceedWithImport = ({ parameters, stringType }: SharedDesign) => {
         setPayloadAtImportTime(payload)
         setWaitingForImport(true)
-        sendToPython("IMPORT_SHARE", { parameters })
+        sendToPython("IMPORT_SHARE", { parameters, stringType })
 
         setImportString("")
         setShowVersionWarning(false)
@@ -130,7 +131,7 @@ export function SharePage({ payload, current, version, onImportLoaded }: SharePa
     // Handle version warning acceptance
     const handleVersionWarningAccept = () => {
         if (pendingImportData) {
-            proceedWithImport(pendingImportData.parameters)
+            proceedWithImport(pendingImportData)
         }
     }
 

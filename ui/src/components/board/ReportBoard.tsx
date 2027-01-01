@@ -20,7 +20,7 @@ export function ReportBoard({ board, fret: picked, onFretChange }: {
   const [ref, width] = useElementWidth<HTMLDivElement>()
   const { style } = useDrawingStyle()
   const pickedFill = style === "plain" ? "fill-sky-500/40 dark:fill-sky-400/40" : "fill-sky-400/45"
-  const { shape, gauges, crownWidth } = board
+  const { shape, strings, crownWidth } = board
   const xs = shape.outline.map((p) => p.x)
   const ys = shape.outline.map((p) => p.y)
   const maxX = Math.max(...xs)
@@ -57,7 +57,7 @@ export function ReportBoard({ board, fret: picked, onFretChange }: {
             aria-label={`Fretboard from above: ${shape.fretCount} frets, ${shape.strings.length} strings`}
             onMouseLeave={() => onFretChange(null)}
           >
-            <BoardSurface shape={shape} gauges={gauges} crownWidth={crownWidth} scale={scale} toX={toX} toY={toY}>
+            <BoardSurface shape={shape} strings={strings} crownWidth={crownWidth} scale={scale} toX={toX} toY={toY}>
               {frets.map((fret) => {
                 const [before, at] = [shape.across[fret - 1], shape.across[fret]]
                 return (

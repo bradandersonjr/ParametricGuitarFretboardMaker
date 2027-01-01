@@ -21,6 +21,7 @@ import adsk.core
 import adsk.fusion
 
 from . import fusionAddInUtils as futil
+from . import string_type
 from . import timeline_manager
 from . import work_status
 
@@ -394,6 +395,7 @@ def build_ui_payload(design: adsk.fusion.Design):
         'hasFingerprint': has_fingerprint,
         'documentUnit': doc_unit,
         'rememberedRadii': get_remembered_radii(design),
+        'stringType': string_type.load(design),
         'optionStates': build_options_payload(design),
     }
 

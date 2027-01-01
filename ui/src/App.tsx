@@ -11,6 +11,7 @@ import { WorkStatus } from "@/components/WorkStatus"
 import { useModelPayload } from "@/hooks/useModelPayload"
 import { onPythonMessage } from "@/lib/fusion-bridge"
 import { boardFromChoices, boardFromDesign, neededChoices, NO_CHOICES, type OptionChoices } from "@/lib/fretboard-options"
+import { readStringType, type StringType } from "@/lib/string-type"
 import { withUnappliedValues } from "@/lib/unapplied-values"
 import { useVersionCheck } from "@/hooks/useVersionCheck"
 import { useFusionTheme } from "@/hooks/useFusionTheme"
@@ -40,15 +41,19 @@ function App() {
   const values = useMemo(() => payload && withUnappliedValues(payload, unappliedValues), [payload, unappliedValues])
   const [allChoices, setOptionChoices] = useState<OptionChoices>(NO_CHOICES)
   const optionChoices = useMemo(() => neededChoices(allChoices, values), [allChoices, values])
+  // Null while it is the one that came with the payload
+  const [pickedStringType, setPickedStringType] = useState<StringType | null>(null)
+  const stringType = pickedStringType ?? readStringType(payload?.stringType)
   // A fretboard from before the add-in marked its designs also counts as not
   // imported, but it has its timeline items, and those can be switched now.
   const isChoosingOptions = !payload?.hasFingerprint && !optionStates?.groups.length
   const current = useMemo(() => values && {
     ...values,
+    stringType,
     board: isChoosingOptions
       ? boardFromChoices(optionChoices, values)
       : optionStates ? boardFromDesign(optionStates) : undefined,
-  }, [values, isChoosingOptions, optionChoices, optionStates])
+  }, [values, stringType, isChoosingOptions, optionChoices, optionStates])
   const versionInfo = useVersionCheck(APP_VERSION)
   const [prefs, updatePrefs] = usePreferences()
   const drawings = {
@@ -133,6 +138,8 @@ function App() {
                 isChoosingOptions={isChoosingOptions}
                 optionChoices={optionChoices}
                 onOptionChoicesChange={setOptionChoices}
+                stringType={stringType}
+                onStringTypeChange={setPickedStringType}
               />
             </div>
             {activePage === "templates" && (

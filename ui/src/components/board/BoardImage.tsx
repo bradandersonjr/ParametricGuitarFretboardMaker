@@ -16,7 +16,7 @@ export function BoardImage({ board, span, atEnd, maxHeight = 200, className = ""
   className?: string
 }) {
   const [ref, width] = useElementWidth<HTMLDivElement>()
-  const { shape, gauges, crownWidth } = board
+  const { shape, strings, crownWidth } = board
   const xs = shape.outline.map((p) => p.x)
   const ys = shape.outline.map((p) => p.y)
   const maxX = Math.max(...xs)
@@ -40,7 +40,7 @@ export function BoardImage({ board, span, atEnd, maxHeight = 200, className = ""
           >
             <BoardSurface
               shape={shape}
-              gauges={gauges}
+              strings={strings}
               crownWidth={crownWidth}
               scale={scale}
               toX={(x) => left + (maxX - x) * scale}

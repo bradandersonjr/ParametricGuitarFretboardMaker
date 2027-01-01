@@ -1,5 +1,6 @@
 import { convertLength, buildGuitarReport, extractParamValue, type GuitarReport } from "@/lib/guitar-math"
 import { buildFretboardShape, type FretboardShape } from "@/lib/fretboard-shape"
+import { drawnStrings, type DrawnString } from "@/lib/string-type"
 import { isMetricUnit } from "@/lib/units"
 import type { ModelPayload, Parameter } from "@/types"
 
@@ -8,7 +9,7 @@ export interface BoardPicture {
   shape: FretboardShape
   report: GuitarReport
   /** The first is string 1, the thinnest */
-  gauges: number[]
+  strings: DrawnString[]
   crownWidth: number
   unit: string
 }
@@ -18,7 +19,10 @@ const COUNTS = ["FretCount", "StringCount"]
 /** The design a template or share string would give, worked out as Python does when it is loaded.
  *
  * `base` is any payload, for the settings and their defaults. */
-export function payloadWith(base: ModelPayload, parameters: Record<string, unknown>): ModelPayload {
+export function payloadWith(
+  base: ModelPayload,
+  { parameters, stringType }: { parameters: Record<string, unknown>; stringType?: string },
+): ModelPayload {
   const isMetric = isMetricUnit(base.documentUnit)
   const expressionFor = (param: Parameter): string => {
     const own = parameters[param.name]
@@ -30,6 +34,8 @@ export function payloadWith(base: ModelPayload, parameters: Record<string, unkno
   return {
     ...base,
     mode: "template",
+    // Not the base's, if this one has none
+    stringType,
     extraParams: [],
     groups: base.groups.map((group) => ({
       ...group,
@@ -62,7 +68,7 @@ export function buildBoardPicture(payload: ModelPayload): BoardPicture | null {
   return {
     shape,
     report,
-    gauges: report.strings.map((string) => string.gauge),
+    strings: drawnStrings(payload, shape.strings.length),
     crownWidth: extractParamValue(payload, "FretCrownWidth") ?? convertLength(0.09, "in", unit),
     unit,
   }

@@ -5,6 +5,7 @@
     "description_metric": "645.16 mm dreadnought-style acoustic, 20 frets",
     "createdAt": "2026-12-30",
     "schemaVersion": "0.3.1",
+    "stringType": "bronze",
     "parameters": {
         "FretCount": "20",
         "StringCount": "6",

@@ -5,6 +5,23 @@ All notable changes to Parametric Guitar Fretboard Maker will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Strings setting.** A dropdown in the Studio view picks nickel, bronze or
+  nylon strings for the detailed drawings, which show them in every palette
+  size. Auto recognizes nylon from the gauges and the scale length, and draws
+  nickel otherwise. It is saved in the design when you apply, and in templates
+  and share strings. The model does not change.
+
+### Fixed
+
+- The detailed drawings showed the wound strings of every instrument in bronze.
+  Electric guitars and basses now have silver ones, and the classical guitar and
+  ukulele have nylon.
+- The detailed drawings showed some plain third strings as wound.
+
 ## [0.4.1] - 2026-12-31
 
 ### Added

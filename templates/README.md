@@ -113,6 +113,8 @@ Save your file as my_template.json in your templates folder
 - Imperial lengths (inches): "ScaleLengthBass": "25.50"
 - Metric lengths (millimeters): "ScaleLengthBass_metric": "648"
 
+The strings in the drawings are set beside "parameters", not in it: "stringType" can be "nickel", "bronze", "nylon" or "auto". Without it, the add-in uses "auto". It does not change the model.
+
 All length parameters should include both imperial and metric variants for full compatibility.
 
 NutLength is not in defaults.json because it is worked out from NutSlotSpacing, StringCount and MarginNut. To change the width at the nut in a template, change NutSlotSpacing.
