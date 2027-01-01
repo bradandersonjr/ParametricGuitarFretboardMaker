@@ -13,8 +13,22 @@ interface Release {
 /** Newest first */
 const RELEASES: Release[] = [
   {
-    version: "v0.4.1",
+    version: "v0.4.2",
     date: "Current",
+    summary: "Each instrument is drawn with its own strings, in nickel, bronze, or nylon",
+    changes: [
+      "Strings setting in the Studio view: nickel, bronze, or nylon. Auto picks nickel or nylon from the gauges and scale length",
+      "The strings are saved in the design when you apply, and in templates and share strings. The model doesn't change",
+      "The sidebar opens with its names showing in the Studio view. Full shows the icons, and Compact hides it",
+      "Fixed: the detailed drawings showed the wound strings of every instrument in bronze",
+      "Fixed: the detailed drawings showed some plain third strings as wound",
+      "Fixed: the sidebar's icons disappeared from a slightly narrower Full palette",
+      "Fixed: the notice shown at startup had square corners in the same palette",
+    ],
+  },
+  {
+    version: "v0.4.1",
+    date: "2026-12-31",
     summary: "The announcement at the top stays up to date, and its version opens this page",
     changes: [
       "The version in the announcement opens this page, or GitHub if it is newer than the one you have",
