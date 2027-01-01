@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Electric guitars and basses now have silver ones, and the classical guitar and
   ukulele have nylon.
 - The detailed drawings showed some plain third strings as wound.
+- The sidebar's icons disappeared from the Full palette when it was made slightly
+  narrower. They now stay until it is under 600 px wide.
 
 ## [0.4.1] - 2026-12-31
 

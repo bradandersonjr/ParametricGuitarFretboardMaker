@@ -1,6 +1,8 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 660
+// The same width as the "medium" variant in tailwind.config.js. Docked, the
+// full palette can be narrower than the 680 px it opens with.
+const MOBILE_BREAKPOINT = 600
 
 export function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)
